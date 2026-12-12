@@ -75,6 +75,13 @@ or extracted folder) into PostgreSQL:
    npm run load:serving -- "E:\downloads\webapp_serving_20261205T153950Z.zip" --replace
    ```
 
+   Re-running the loader against a database whose serving tables already contain
+   rows requires `--replace`. If either enabled table (`wallet_serving`, and
+   `wallet_hop_serving` when the bundle includes hop edges) already has rows, the
+   loader aborts before dropping any index or truncating anything. Passing
+   `--replace` truncates both tables before the `COPY` and rebuilds the primary
+   key and secondary indexes.
+
 Set `WALLET_DATA_SOURCE=serving` (or leave default `auto`) in `.env` so the API
 reads live `S1`–`S6` rule verdicts, `risk_score`, and multi-hop lineage directly
 from PostgreSQL.

@@ -15,7 +15,7 @@ The six-field value a scorer returns for one address — score, band, confidence
 _Avoid_: screen response
 
 **scorer**:
-The module that turns one address into a screening result. The deterministic mock is today's adapter; the Tron chain scorer is the planned second.
+The module that turns one address into a screening result. The deterministic mock remains the fallback; ServingWalletScorer reads the Phase-1 wallet_serving snapshot; the Tron chain scorer is the planned next adapter.
 _Avoid_: mock screener, scorer service
 
 **read model**:
@@ -46,7 +46,7 @@ _Avoid_: edge
 The fixed pipeline a trace runs: minimum-value filter, reachability, volume aggregation, cap ranking and prune, reachability again, disclosure.
 
 **trace source adapter**:
-The module that produces a neighbourhood's transfers and node profiles: the synthetic generator today, the Tron loader later.
+The module that produces a neighbourhood's transfers and node profiles: the synthetic generator remains the fallback; ServingTraceSource reads wallet_hop_serving and wallet_serving; the Tron loader is later.
 
 **node profile**:
 Per-address enrichment — kind, band, labels, rules, intermediary class — that trace policy carries but never reads.
