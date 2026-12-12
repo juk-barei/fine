@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
@@ -118,6 +119,19 @@ CREATE INDEX IF NOT EXISTS idx_hop_seed
 ANALYZE wallet_hop_serving;
 `;
 
+export function assertReplaceAllowed(
+  replace: boolean,
+  nonEmptyTables: readonly string[],
+): void {
+  if (replace || nonEmptyTables.length === 0) return;
+
+  throw new Error(
+    `Serving tables already contain rows: ${nonEmptyTables.join(', ')}. ` +
+      'Re-run the loader with --replace to truncate both enabled tables and rebuild ' +
+      'the primary key and secondary indexes.',
+  );
+}
+
 function parseArgs(argv: string[]) {
   let inputPath: string | null = null;
   let verifyOnly = false;
@@ -220,6 +234,16 @@ async function sha256File(filePath: string): Promise<string> {
   return hash.digest('hex');
 }
 
+async function tableHasRows(
+  client: Client,
+  table: 'wallet_serving' | 'wallet_hop_serving',
+): Promise<boolean> {
+  const result = await client.query<{ exists: boolean }>(
+    `SELECT EXISTS(SELECT 1 FROM ${table} LIMIT 1) AS exists`,
+  );
+  return result.rows[0]?.exists === true;
+}
+
 async function copyCsvIntoTable(
   client: Client,
   tableName: string,
@@ -265,7 +289,8 @@ async function main() {
 
   if (!inputPath) {
     console.error(
-      'Usage: npm run load:serving -- <path-to-bundle-dir-or-zip> [--verify-only] [--skip-verify] [--skip-hops] [--replace]',
+      'Usage: npm run load:serving -- <path-to-bundle-dir-or-zip> [--verify-only] [--skip-verify] [--skip-hops] [--replace]\n' +
+        'Re-running against a database whose serving tables already contain rows requires --replace.',
     );
     process.exit(1);
   }
@@ -317,13 +342,25 @@ async function main() {
   try {
     console.log('[step 2/4] Preparing unindexed serving tables...');
     await client.query(CREATE_WALLET_SERVING_SQL);
+    if (hasHopFile) {
+      await client.query(CREATE_WALLET_HOP_SERVING_SQL);
+    }
+
+    const nonEmptyTables: string[] = [];
+    if (await tableHasRows(client, 'wallet_serving')) {
+      nonEmptyTables.push('wallet_serving');
+    }
+    if (hasHopFile && (await tableHasRows(client, 'wallet_hop_serving'))) {
+      nonEmptyTables.push('wallet_hop_serving');
+    }
+    assertReplaceAllowed(replace, nonEmptyTables);
+
     await client.query(DROP_SERVING_INDEXES_SQL);
     if (replace) {
       await client.query('TRUNCATE TABLE wallet_serving;');
     }
 
     if (hasHopFile) {
-      await client.query(CREATE_WALLET_HOP_SERVING_SQL);
       await client.query(DROP_HOP_INDEXES_SQL);
       if (replace) {
         await client.query('TRUNCATE TABLE wallet_hop_serving;');
@@ -375,7 +412,9 @@ async function main() {
   }
 }
 
-main().catch((error: unknown) => {
-  console.error('[error]', error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error: unknown) => {
+    console.error('[error]', error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}
