@@ -1,13 +1,14 @@
-import type {
-  WalletConfidence,
-  WalletTraceGraph,
-} from '@repo/contracts';
+import type { WalletTraceGraph } from '@repo/contracts';
 import { t, type SupportedLanguage } from '@/i18n';
 import {
   bandBadge,
   bandLabel,
+  cohortBadge,
+  cohortLabel,
+  confidenceLabel,
   directionLabel,
   formatListedDate,
+  formatScore,
   formatUtcTimestamp,
   formatUsdt,
   intermediaryLabel,
@@ -15,20 +16,12 @@ import {
 } from '../vocabulary';
 import type { TraceGraphSelection } from './trace-graph-interaction';
 
-const CONFIDENCE_KEY: Record<
-  WalletConfidence,
-  'confidenceHigh' | 'confidenceMedium' | 'confidenceLow'
-> = {
-  high: 'confidenceHigh',
-  medium: 'confidenceMedium',
-  low: 'confidenceLow',
-};
-
 /**
- * Selection details in the product's own vocabulary: band, p(laundering) and
- * confidence as separate values, the label rows behind a tier, intermediary
- * classes, and the six baseline rules with their triggered status. Codes are
- * whatever the payload carries, and the contract admits only R1–R6.
+ * Selection details in the product's own vocabulary: cohort, band,
+ * p(laundering), confidence, TRX/USDT activity metrics (using
+ * `trx_tx_count_excl_4444`), label provenance, intermediary class, and the
+ * six rules (`R1`–`R6` / `S1`–`S6`) with `NULL` eligibility rendered as
+ * `"N/A (insufficient transactions)"` alongside underlying metrics.
  */
 export function TraceGraphInspector({
   graph,
@@ -61,7 +54,12 @@ export function TraceGraphInspector({
               {t(language, (dictionary) => dictionary.traceGraph.amount)}
             </dt>
             <dd className="mt-0.5 font-medium tabular-nums">
-              {formatUsdt(edge.amountUsdt)}
+              {edge.amountUsdt !== null
+                ? formatUsdt(edge.amountUsdt)
+                : t(
+                    language,
+                    (dictionary) => dictionary.traceGraph.inspector.notInHopSnapshot,
+                  )}
             </dd>
           </div>
           <div>
@@ -78,6 +76,17 @@ export function TraceGraphInspector({
             </dt>
             <dd className="mt-0.5 font-medium">{edge.hop}</dd>
           </div>
+          {edge.txStatus ? (
+            <div>
+              <dt className="text-muted-foreground">
+                {t(
+                  language,
+                  (dictionary) => dictionary.traceGraph.inspector.txStatus,
+                )}
+              </dt>
+              <dd className="mt-0.5 font-mono font-medium">{edge.txStatus}</dd>
+            </div>
+          ) : null}
           <div className="col-span-2 sm:col-span-4">
             <dt className="text-muted-foreground">
               {t(language, (dictionary) => dictionary.traceGraph.transaction)}
@@ -91,7 +100,9 @@ export function TraceGraphInspector({
               {t(language, (dictionary) => dictionary.traceGraph.timestamp)}
             </dt>
             <dd className="mt-0.5 font-medium tabular-nums">
-              {formatUtcTimestamp(edge.timestamp)}
+              {edge.timestamp !== null
+                ? formatUtcTimestamp(edge.timestamp)
+                : t(language, (dictionary) => dictionary.traceGraph.inspector.none)}
             </dd>
           </div>
           <div className="col-span-2">
@@ -113,6 +124,12 @@ export function TraceGraphInspector({
         </dl>
       ) : node ? (
         <div className="space-y-3">
+          {node.inSnapshot === false ? (
+            <p className="rounded-lg border border-dashed bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+              {t(language, (dictionary) => dictionary.wallet.unseenInSnapshot)}
+            </p>
+          ) : null}
+
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
             <div className="col-span-2 sm:col-span-4">
               <dt className="text-muted-foreground">
@@ -124,12 +141,42 @@ export function TraceGraphInspector({
             </div>
             <div>
               <dt className="text-muted-foreground">
-                {t(language, (dictionary) => dictionary.traceGraph.inspector.band)}
+                {t(language, (dictionary) => dictionary.traceGraph.hop)}
+              </dt>
+              <dd className="mt-0.5 font-medium">
+                {node.subject
+                  ? t(language, (dictionary) => dictionary.traceGraph.subject)
+                  : node.hop}
+              </dd>
+            </div>
+            {node.walletClass ? (
+              <div>
+                <dt className="text-muted-foreground">
+                  {t(
+                    language,
+                    (dictionary) => dictionary.traceGraph.inspector.cohort,
+                  )}
+                </dt>
+                <dd className="mt-0.5">
+                  <span
+                    className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${cohortBadge[node.walletClass]}`}
+                  >
+                    {cohortLabel(node.walletClass, language)}
+                  </span>
+                </dd>
+              </div>
+            ) : null}
+            <div>
+              <dt className="text-muted-foreground">
+                {t(
+                  language,
+                  (dictionary) => dictionary.traceGraph.inspector.band,
+                )}
               </dt>
               <dd className="mt-0.5">
                 {node.band ? (
                   <span
-                    className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${bandBadge[node.band]}`}
+                    className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${bandBadge[node.band]}`}
                   >
                     {bandLabel(node.band, language)}
                   </span>
@@ -137,7 +184,7 @@ export function TraceGraphInspector({
                   <span className="text-muted-foreground">
                     {t(
                       language,
-                      (dictionary) => dictionary.traceGraph.inspector.none,
+                      (dictionary) => dictionary.traceGraph.unscored,
                     )}
                   </span>
                 )}
@@ -151,12 +198,12 @@ export function TraceGraphInspector({
                 )}
               </dt>
               <dd className="mt-0.5 font-medium tabular-nums">
-                {node.pLaundering === null
-                  ? t(
+                {node.pLaundering !== null
+                  ? formatScore(node.pLaundering)
+                  : t(
                       language,
                       (dictionary) => dictionary.traceGraph.inspector.none,
-                    )
-                  : node.pLaundering.toFixed(2)}
+                    )}
               </dd>
             </div>
             <div>
@@ -168,24 +215,12 @@ export function TraceGraphInspector({
               </dt>
               <dd className="mt-0.5 font-medium">
                 {node.confidence
-                  ? t(
-                      language,
-                      (dictionary) =>
-                        dictionary.traceGraph.inspector[
-                          CONFIDENCE_KEY[node.confidence as WalletConfidence]
-                        ],
-                    )
+                  ? confidenceLabel(node.confidence, language)
                   : t(
                       language,
                       (dictionary) => dictionary.traceGraph.inspector.none,
                     )}
               </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">
-                {t(language, (dictionary) => dictionary.traceGraph.hop)}
-              </dt>
-              <dd className="mt-0.5 font-medium">{node.hop}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">
@@ -214,11 +249,42 @@ export function TraceGraphInspector({
                     )}
               </dd>
             </div>
+            {node.usdtTxCount !== undefined && node.usdtTxCount !== null ? (
+              <div>
+                <dt className="text-muted-foreground">
+                  {t(
+                    language,
+                    (dictionary) => dictionary.traceGraph.inspector.usdtTxCount,
+                  )}
+                </dt>
+                <dd className="mt-0.5 font-medium tabular-nums">
+                  {node.usdtTxCount.toLocaleString()}
+                </dd>
+              </div>
+            ) : null}
+            {node.trxTxCountExcl4444 !== undefined &&
+            node.trxTxCountExcl4444 !== null ? (
+              <div>
+                <dt className="text-muted-foreground">
+                  {t(
+                    language,
+                    (dictionary) =>
+                      dictionary.traceGraph.inspector.trxTxExcl4444,
+                  )}
+                </dt>
+                <dd className="mt-0.5 font-medium tabular-nums">
+                  {node.trxTxCountExcl4444.toLocaleString()}
+                </dd>
+              </div>
+            ) : null}
           </dl>
 
           <section>
             <h3 className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              {t(language, (dictionary) => dictionary.traceGraph.inspector.labels)}
+              {t(
+                language,
+                (dictionary) => dictionary.traceGraph.inspector.labels,
+              )}
             </h3>
             {node.labels.length === 0 ? (
               <p className="mt-1.5 text-muted-foreground">
@@ -241,7 +307,8 @@ export function TraceGraphInspector({
                       <span className="text-muted-foreground">
                         {t(
                           language,
-                          (dictionary) => dictionary.traceGraph.inspector.source,
+                          (dictionary) =>
+                            dictionary.traceGraph.inspector.source,
                         )}
                         {': '}
                         <span className="font-medium text-foreground">
@@ -256,17 +323,17 @@ export function TraceGraphInspector({
                           dictionary.traceGraph.inspector.listedAt,
                       )}
                       {': '}
-                      {label.listedAt
-                        ? (
-                            <span className="font-medium text-foreground">
-                              {formatListedDate(label.listedAt)}
-                            </span>
-                          )
-                        : t(
-                            language,
-                            (dictionary) =>
-                              dictionary.traceGraph.inspector.listedAtUnknown,
-                          )}
+                      {label.listedAt ? (
+                        <span className="font-medium text-foreground">
+                          {formatListedDate(label.listedAt)}
+                        </span>
+                      ) : (
+                        t(
+                          language,
+                          (dictionary) =>
+                            dictionary.traceGraph.inspector.listedAtUnknown,
+                        )
+                      )}
                     </p>
                   </li>
                 ))}
@@ -276,7 +343,10 @@ export function TraceGraphInspector({
 
           <section>
             <h3 className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              {t(language, (dictionary) => dictionary.traceGraph.inspector.rules)}
+              {t(
+                language,
+                (dictionary) => dictionary.traceGraph.inspector.rules,
+              )}
             </h3>
             <ul className="mt-1.5 grid gap-1 sm:grid-cols-2">
               {node.rules.map((rule) => (
@@ -292,23 +362,36 @@ export function TraceGraphInspector({
                     >
                       {rule.summary}
                     </p>
+                    {rule.metric ? (
+                      <p className="mt-0.5 font-mono text-[10px] text-foreground/80">
+                        {rule.metric}
+                      </p>
+                    ) : null}
                   </div>
                   <span
-                    className={`shrink-0 text-[9px] font-semibold uppercase tracking-wider ${
-                      rule.triggered ? 'text-destructive' : 'text-muted-foreground'
+                    className={`shrink-0 text-right text-[9px] font-semibold uppercase tracking-wider ${
+                      rule.triggered === true
+                        ? 'text-destructive'
+                        : 'text-muted-foreground'
                     }`}
                   >
-                    {rule.triggered
+                    {rule.triggered === null
                       ? t(
                           language,
                           (dictionary) =>
-                            dictionary.traceGraph.inspector.triggered,
+                            dictionary.traceGraph.inspector.ruleIneligible,
                         )
-                      : t(
-                          language,
-                          (dictionary) =>
-                            dictionary.traceGraph.inspector.notTriggered,
-                        )}
+                      : rule.triggered
+                        ? t(
+                            language,
+                            (dictionary) =>
+                              dictionary.traceGraph.inspector.triggered,
+                          )
+                        : t(
+                            language,
+                            (dictionary) =>
+                              dictionary.traceGraph.inspector.notTriggered,
+                          )}
                   </span>
                 </li>
               ))}

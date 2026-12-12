@@ -38,7 +38,9 @@ describe('WalletsResolver.walletGraph', () => {
       minValueUsdt: 7_500,
     });
     expect(Math.max(...graph.nodes.map((node) => node.hop))).toBeLessThanOrEqual(2);
-    expect(graph.edges.every((edge) => edge.amountUsdt >= 7_500)).toBe(true);
+    expect(
+      graph.edges.every((edge) => edge.amountUsdt !== null && edge.amountUsdt >= 7_500),
+    ).toBe(true);
   });
 
   it('serves the documented defaults when the optional arguments are absent', async () => {

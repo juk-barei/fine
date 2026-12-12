@@ -24,6 +24,7 @@ const WALLETS_QUERY = `
         confidence
         labelTier
         decisionStatus
+        walletClass
         lastAnalysed
       }
     }
@@ -45,20 +46,46 @@ export function useWallets(limit = 50, offset = 0) {
   })
 }
 
+const WALLET_DETAIL_FIELDS = `
+  simulated
+  inSnapshot
+  flags
+  rules {
+    code
+    triggered
+    summary
+    metric
+  }
+  servingSummary {
+    walletClass
+    totalTxCount
+    usdtTxCount
+    trxTxCountExcl4444
+    usdtVolume
+    txLifetimeDays
+    minHopLevel
+    primarySeedAddress
+    seedCount
+    s5Score
+    blacklistedUtc
+    snapshotId
+  }
+  wallet {
+    address
+    score
+    band
+    confidence
+    labelTier
+    decisionStatus
+    walletClass
+    lastAnalysed
+  }
+`
+
 const SCREEN_WALLET_MUTATION = `
   mutation ScreenWallet($address: String!) {
     screenWallet(address: $address) {
-      simulated
-      flags
-      wallet {
-        address
-        score
-        band
-        confidence
-        labelTier
-        decisionStatus
-        lastAnalysed
-      }
+      ${WALLET_DETAIL_FIELDS}
     }
   }
 `
@@ -90,17 +117,7 @@ export function useScreenWallet() {
 const WALLET_QUERY = `
   query Wallet($address: String!) {
     wallet(address: $address) {
-      simulated
-      flags
-      wallet {
-        address
-        score
-        band
-        confidence
-        labelTier
-        decisionStatus
-        lastAnalysed
-      }
+      ${WALLET_DETAIL_FIELDS}
     }
   }
 `
@@ -120,6 +137,13 @@ const WALLET_GRAPH_QUERY = `
         confidence
         volumeUsdt
         intermediary
+        walletClass
+        totalTxCount
+        usdtTxCount
+        trxTxCountExcl4444
+        txLifetimeDays
+        s5Score
+        inSnapshot
         labels {
           tier
           source
@@ -129,6 +153,7 @@ const WALLET_GRAPH_QUERY = `
           code
           triggered
           summary
+          metric
         }
         subject
       }
@@ -141,6 +166,7 @@ const WALLET_GRAPH_QUERY = `
         timestamp
         hop
         direction
+        txStatus
       }
       disclosure {
         depthRequested
@@ -204,17 +230,7 @@ export function useWalletDetail(address: string | null) {
 const PREVIEW_WALLET_QUERY = `
   query PreviewWallet($address: String!) {
     previewWallet(address: $address) {
-      simulated
-      flags
-      wallet {
-        address
-        score
-        band
-        confidence
-        labelTier
-        decisionStatus
-        lastAnalysed
-      }
+      ${WALLET_DETAIL_FIELDS}
     }
   }
 `

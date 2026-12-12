@@ -126,6 +126,11 @@ export function edgeSentence(
   const to = t(language, (dictionary) => dictionary.traceGraph.to);
   const hop = t(language, (dictionary) => dictionary.traceGraph.hop);
 
+  if (edge.amountUsdt === null) {
+    const transfer = t(language, (dictionary) => dictionary.traceGraph.transfer);
+    return `${transfer}, ${from} ${edge.from}, ${to} ${edge.to}, ${hop} ${edge.hop}, ${direction}`;
+  }
+
   return `${t(language, (dictionary) => dictionary.traceGraph.transferOf)} ${formatUsdt(edge.amountUsdt)}, ${from} ${edge.from}, ${to} ${edge.to}, ${hop} ${edge.hop}, ${direction}`;
 }
 

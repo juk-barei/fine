@@ -4,6 +4,11 @@ import { ArrowRight, Loader2 } from 'lucide-react'
 import { tronAddressSchema, type WalletScreening } from '@repo/contracts'
 import { Button, Input } from '@/components/atom'
 import { bandBadge, bandBar } from '@/components/organisms'
+import {
+  cohortBadge,
+  cohortLabel,
+  formatScore,
+} from '@/components/organisms/wallets/vocabulary'
 import { GraphQLRequestError } from '@/lib/graphql'
 import { getSession } from '@/lib/auth'
 import { usePreviewWallet } from '@/lib/wallets'
@@ -177,9 +182,10 @@ function Landing() {
 }
 
 function PreviewResult({ result }: { result: WalletScreening }) {
-  const { wallet, flags } = result
+  const { wallet, flags, rules, servingSummary, inSnapshot, simulated } = result
   const band = wallet.band
   const score = wallet.score
+  const cohort = servingSummary?.walletClass ?? wallet.walletClass ?? null
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border/70 bg-card/40">
@@ -190,25 +196,37 @@ function PreviewResult({ result }: { result: WalletScreening }) {
           </p>
           <p className="mt-1 truncate font-mono text-sm">{wallet.address}</p>
         </div>
-        <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
-          Simulated
-        </span>
+        {simulated ? (
+          <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
+            Simulated
+          </span>
+        ) : (
+          <span className="shrink-0 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            Phase-1 Snapshot
+          </span>
+        )}
       </header>
 
       <div className="px-6 py-6">
-        {band !== null && score !== null ? (
+        {inSnapshot === false ? (
+          <p className="text-sm text-muted-foreground">
+            Address not in static snapshot.
+          </p>
+        ) : band !== null && score !== null ? (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
             <div>
               <p className="text-xs text-muted-foreground">Risk score</p>
               <p className="mt-1 text-5xl font-semibold tabular-nums tracking-tight">
-                {score.toFixed(2)}
+                {formatScore(score)}
               </p>
             </div>
             <div className="min-w-48 flex-1">
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
                   className={`h-full rounded-full ${bandBar[band]}`}
-                  style={{ width: `${Math.round(score * 100)}%` }}
+                  style={{
+                    width: `${Math.max(score > 0 ? 2 : 0, Math.round(score * 100))}%`,
+                  }}
                 />
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -217,6 +235,13 @@ function PreviewResult({ result }: { result: WalletScreening }) {
                 >
                   {band} risk
                 </span>
+                {cohort ? (
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${cohortBadge[cohort]}`}
+                  >
+                    {cohortLabel(cohort, 'en')}
+                  </span>
+                ) : null}
                 {wallet.decisionStatus ? (
                   <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize">
                     {wallet.decisionStatus}
@@ -226,10 +251,60 @@ function PreviewResult({ result }: { result: WalletScreening }) {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Not scored yet — this wallet exists without a screening result.
-          </p>
+          <div className="space-y-2">
+            {cohort ? (
+              <span
+                className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${cohortBadge[cohort]}`}
+              >
+                {cohortLabel(cohort, 'en')}
+              </span>
+            ) : null}
+            <p className="text-sm text-muted-foreground">
+              {servingSummary && servingSummary.totalTxCount <= 1
+                ? 'Insufficient data / Ineligible (0–1 tx)'
+                : 'Not scored yet — this wallet exists without a screening result.'}
+            </p>
+          </div>
         )}
+
+        {rules && rules.length > 0 ? (
+          <div className="mt-6 border-t pt-6">
+            <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+              Rule breakdown (S1–S6)
+            </p>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {rules.map((rule) => (
+                <li
+                  key={rule.code}
+                  className="flex items-start justify-between gap-2 rounded-xl border bg-background/60 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-mono font-semibold">{rule.code}</span>
+                    <p className="mt-0.5 text-muted-foreground">{rule.summary}</p>
+                    {rule.metric ? (
+                      <p className="mt-0.5 font-mono text-[11px] text-foreground/80">
+                        {rule.metric}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span
+                    className={`shrink-0 text-right text-[10px] font-semibold uppercase tracking-wider ${
+                      rule.triggered === true
+                        ? 'text-destructive'
+                        : 'text-muted-foreground'
+                    }`}
+                  >
+                    {rule.triggered === null
+                      ? 'N/A (insufficient transactions)'
+                      : rule.triggered
+                        ? 'Triggered'
+                        : 'Not triggered'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         <div className="mt-6 border-t pt-6">
           <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">

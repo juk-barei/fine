@@ -390,13 +390,31 @@ describe('wallet trace graph contract', () => {
     expect(walletTraceGraphSchema.safeParse(mismatched).success).toBe(false);
   });
 
-  it('rejects a rule code outside R1-R6', () => {
+  it('rejects a rule code outside R1-R6 or S1-S6 and accepts S1-S6 with nullable triggered', () => {
     const payload = graph();
     payload.nodes[0] = node({
       rules: [{ code: 'FR-3.1', triggered: true, summary: 'invented' }],
     });
 
     expect(walletTraceGraphSchema.safeParse(payload).success).toBe(false);
+
+    const servingPayload = graph();
+    servingPayload.nodes[0] = node({
+      walletClass: 'suspicious',
+      trxTxCountExcl4444: 42,
+      rules: [
+        { code: 'S1', triggered: true, summary: 'Pass-through speed', metric: 'min hold 45s' },
+        { code: 'S3', triggered: null, summary: 'Topology', metric: 'pending 1.5h batch' },
+      ],
+    });
+    servingPayload.edges[0] = {
+      ...servingPayload.edges[0],
+      amountUsdt: null,
+      timestamp: null,
+      txStatus: 'ok',
+    };
+
+    expect(walletTraceGraphSchema.safeParse(servingPayload).success).toBe(true);
   });
 
   it('accepts a label with a listing date and rejects a non-date one', () => {
