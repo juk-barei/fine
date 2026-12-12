@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
-import { Transform } from 'node:stream';
+import { Transform, Writable } from 'node:stream';
 import { Client } from 'pg';
 import { from as copyFrom } from 'pg-copy-streams';
 
@@ -225,11 +225,15 @@ async function sha256File(filePath: string): Promise<string> {
     },
   });
 
-  await pipeline(createReadStream(filePath, { highWaterMark: 4 * 1024 * 1024 }), progress, async function* (source) {
-    for await (const _chunk of source) {
-      // drain
-    }
-  });
+  await pipeline(
+    createReadStream(filePath, { highWaterMark: 4 * 1024 * 1024 }),
+    progress,
+    new Writable({
+      write(_chunk, _encoding, callback) {
+        callback();
+      },
+    }),
+  );
   process.stdout.write(`  checksum ${basename(filePath)}: 100%\n`);
   return hash.digest('hex');
 }

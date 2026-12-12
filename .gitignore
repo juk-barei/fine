@@ -44,6 +44,9 @@ npm-debug.log*
 .agents/
 skills-lock.json
 
+# Drizzle drift-check temp dirs
+.db-check-*/
+
 # Docker volumes
 docker-data/
 
