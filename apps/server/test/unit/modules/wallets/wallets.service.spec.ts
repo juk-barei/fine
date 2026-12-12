@@ -234,7 +234,9 @@ describe('WalletsService.graph', () => {
     expect(graph.disclosure.depthRequested).toBe(2);
     expect(graph.disclosure.minValueUsdt).toBe(5_000);
     expect(Math.max(...graph.nodes.map((node) => node.hop))).toBeLessThanOrEqual(2);
-    expect(graph.edges.every((edge) => edge.amountUsdt >= 5_000)).toBe(true);
+    expect(
+      graph.edges.every((edge) => edge.amountUsdt !== null && edge.amountUsdt >= 5_000),
+    ).toBe(true);
   });
 
   it('defaults to depth 5 and a minimum value of 0', async () => {

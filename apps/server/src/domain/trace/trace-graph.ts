@@ -7,6 +7,7 @@ import type {
   TraceNodeKind,
   TraceRule,
   WalletBand,
+  WalletCohort,
   WalletConfidence,
   WalletTraceGraph,
 } from '@repo/contracts';
@@ -40,9 +41,12 @@ export type TraceTransfer = {
   txHash: string;
   from: string;
   to: string;
-  amountUsdt: number;
-  /** ISO datetime, minted by the source adapter before policy runs. */
-  timestamp: string;
+  /** Nullable for Option B hop-lineage edges that do not store per-tx USD amounts. */
+  amountUsdt: number | null;
+  /** ISO datetime when known, or null for hop-lineage edges without timestamps. */
+  timestamp: string | null;
+  /** Optional transfer status from `wallet_hop_serving.via_tx_status` (e.g. `ok`, `dust`). */
+  txStatus?: string | null;
 };
 
 /**
@@ -57,7 +61,16 @@ export type TraceNodeProfile = {
   band: WalletBand | null;
   pLaundering: number | null;
   confidence: WalletConfidence | null;
+  /** Optional node-level USDT volume fallback when edge amounts are absent (Option B). */
+  volumeUsdt?: number | null;
   intermediary: IntermediaryClass | null;
+  walletClass?: WalletCohort | null;
+  totalTxCount?: number | null;
+  usdtTxCount?: number | null;
+  trxTxCountExcl4444?: number | null;
+  txLifetimeDays?: number | null;
+  s5Score?: number | null;
+  inSnapshot?: boolean | null;
   labels: readonly TraceLabel[];
   rules: readonly TraceRule[];
 };
@@ -133,7 +146,12 @@ export function buildTraceGraph({
   for (const transfer of transfers) {
     if (transfer.from === transfer.to) continue;
     if (seenHashes.has(transfer.txHash)) continue;
-    if (transfer.amountUsdt < minValueUsdt) continue;
+    if (
+      minValueUsdt > 0 &&
+      (transfer.amountUsdt === null || transfer.amountUsdt < minValueUsdt)
+    ) {
+      continue;
+    }
     seenHashes.add(transfer.txHash);
     scopedTransfers.push(transfer);
   }
@@ -183,17 +201,23 @@ export function buildTraceGraph({
         // hop both endpoints share.
         hop: Math.max(hopFrom, hopTo),
         direction: directionOf(hopFrom, hopTo),
+        ...(transfer.txStatus !== undefined
+          ? { txStatus: transfer.txStatus }
+          : {}),
       };
     });
 
   // `volumeUsdt` sums every in-scope transfer incident to the wallet,
   // including those whose counterparty the cap will leave out, so the
   // ranking the cap uses and the volume shown on the node are the same
-  // number.
+  // number. When edge amounts are null (Option B hop lineage), we fall back
+  // to the node profile's precomputed `usdt_volume`.
   const volumes = new Map<string, number>();
   for (const edge of reportedEdges) {
-    volumes.set(edge.from, (volumes.get(edge.from) ?? 0) + edge.amountUsdt);
-    volumes.set(edge.to, (volumes.get(edge.to) ?? 0) + edge.amountUsdt);
+    if (edge.amountUsdt !== null) {
+      volumes.set(edge.from, (volumes.get(edge.from) ?? 0) + edge.amountUsdt);
+      volumes.set(edge.to, (volumes.get(edge.to) ?? 0) + edge.amountUsdt);
+    }
   }
 
   const nodeFor = (
@@ -202,6 +226,11 @@ export function buildTraceGraph({
     subject: boolean,
   ): TraceNode => {
     const profile = profileOf(nodeAddress);
+    const edgeVolume = volumes.get(nodeAddress);
+    const volumeUsdt =
+      edgeVolume !== undefined
+        ? edgeVolume
+        : (profile.volumeUsdt ?? 0);
     return {
       address: nodeAddress,
       hop,
@@ -211,9 +240,28 @@ export function buildTraceGraph({
       band: profile.band,
       pLaundering: profile.pLaundering,
       confidence: profile.confidence,
-      volumeUsdt: volumes.get(nodeAddress) ?? 0,
+      volumeUsdt,
       // The subject is never an intermediary, whatever the profile says.
       intermediary: subject ? null : profile.intermediary,
+      ...(profile.walletClass !== undefined
+        ? { walletClass: profile.walletClass }
+        : {}),
+      ...(profile.totalTxCount !== undefined
+        ? { totalTxCount: profile.totalTxCount }
+        : {}),
+      ...(profile.usdtTxCount !== undefined
+        ? { usdtTxCount: profile.usdtTxCount }
+        : {}),
+      ...(profile.trxTxCountExcl4444 !== undefined
+        ? { trxTxCountExcl4444: profile.trxTxCountExcl4444 }
+        : {}),
+      ...(profile.txLifetimeDays !== undefined
+        ? { txLifetimeDays: profile.txLifetimeDays }
+        : {}),
+      ...(profile.s5Score !== undefined ? { s5Score: profile.s5Score } : {}),
+      ...(profile.inSnapshot !== undefined
+        ? { inSnapshot: profile.inSnapshot }
+        : {}),
       labels: [...profile.labels],
       rules: [...profile.rules],
       subject,

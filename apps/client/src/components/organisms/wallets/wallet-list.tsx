@@ -4,6 +4,7 @@ import {
   bandLabel,
   confidenceLabel,
   decisionLabel,
+  formatScore,
   notAvailableLabel,
   tierLabel,
 } from './vocabulary'
@@ -101,7 +102,7 @@ export function WalletList({
                 {wallet.score === null ? (
                   <span className="text-muted-foreground">not scored</span>
                 ) : (
-                  wallet.score.toFixed(2)
+                  formatScore(wallet.score)
                 )}
               </td>
               <td className={bodyCell}>

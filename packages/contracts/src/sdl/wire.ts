@@ -20,6 +20,7 @@ import {
   traceRuleSchema,
   walletAddressInputSchema,
   walletBandSchema,
+  walletCohortSchema,
   walletConfidenceSchema,
   walletDetailSchema,
   walletGraphInputSchema,
@@ -27,6 +28,7 @@ import {
   walletListInputSchema,
   walletPageSchema,
   walletScreeningSchema,
+  walletServingSummarySchema,
   walletTraceGraphSchema,
 } from '../wallets.ts';
 import { defineWireModule } from './registry.ts';
@@ -117,6 +119,7 @@ export const walletsWire = defineWireModule({
     WalletConfidence: walletConfidenceSchema,
     LabelTier: labelTierSchema,
     DecisionStatus: decisionStatusSchema,
+    WalletCohort: walletCohortSchema,
     TraceNodeKind: traceNodeKindSchema,
     IntermediaryClass: intermediaryClassSchema,
     CoverageStatus: coverageStatusSchema,
@@ -125,6 +128,7 @@ export const walletsWire = defineWireModule({
   outputTypes: {
     WalletListItem: walletListItemSchema,
     WalletPage: walletPageSchema,
+    WalletServingSummary: walletServingSummarySchema,
     TraceLabel: traceLabelSchema,
     TraceRule: traceRuleSchema,
     TraceNode: traceNodeSchema,

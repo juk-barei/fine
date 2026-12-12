@@ -4,6 +4,7 @@ import type {
   LabelTier,
   TraceEdgeDirection,
   WalletBand,
+  WalletCohort,
   WalletConfidence,
 } from '@repo/contracts'
 import { t, type SupportedLanguage } from '@/i18n'
@@ -61,6 +62,16 @@ const DECISION_KEY: Record<
   cleared: 'decisionCleared',
 }
 
+const COHORT_KEY: Record<
+  WalletCohort,
+  'cohortIllicit' | 'cohortSuspicious' | 'cohortLicit' | 'cohortUnlabeled'
+> = {
+  illicit: 'cohortIllicit',
+  suspicious: 'cohortSuspicious',
+  licit: 'cohortLicit',
+  unlabeled: 'cohortUnlabeled',
+}
+
 export function bandLabel(
   band: WalletBand,
   language: SupportedLanguage,
@@ -110,6 +121,28 @@ export function decisionLabel(
 }
 
 /**
+ * Distinct cohort label for the four Phase-1 serving cohorts.
+ * `unlabeled` is always labelled distinctly as unverified, never as licit/safe.
+ */
+export function cohortLabel(
+  cohort: WalletCohort,
+  language: SupportedLanguage,
+): string {
+  return t(language, (dictionary) => dictionary.wallet[COHORT_KEY[cohort]])
+}
+
+/**
+ * Formats calibrated probabilities cleanly: values in (0, 0.05) show 4
+ * decimals so Phase-1 Platt-calibrated scores (e.g. 0.0052) never round to 0.00.
+ */
+export function formatScore(score: number): string {
+  if (score > 0 && score < 0.05) {
+    return score.toFixed(4)
+  }
+  return score.toFixed(2)
+}
+
+/**
  * The missing-value marker. A null band, confidence, tier or decision
  * renders as this, never as a zero or a fabricated "low".
  */
@@ -145,6 +178,17 @@ export const bandBar: Record<WalletBand, string> = {
   high: 'bg-destructive',
   moderate: 'bg-amber-500',
   low: 'bg-emerald-500',
+}
+
+/** Distinct styling for all four Phase-1 cohorts; `unlabeled` stays provisional. */
+export const cohortBadge: Record<WalletCohort, string> = {
+  illicit: 'border-destructive/40 bg-destructive/10 text-destructive',
+  suspicious:
+    'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  licit:
+    'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  unlabeled:
+    'border-dashed border-muted-foreground/40 bg-muted/40 text-muted-foreground',
 }
 
 /** A node without a band is not "low": it is simply not scored. */

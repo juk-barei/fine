@@ -24,6 +24,13 @@ enum DecisionStatus {
   cleared
 }
 
+enum WalletCohort {
+  illicit
+  suspicious
+  licit
+  unlabeled
+}
+
 enum TraceNodeKind {
   subject
   counterparty
@@ -60,12 +67,28 @@ type WalletListItem {
   confidence: WalletConfidence
   labelTier: LabelTier
   decisionStatus: DecisionStatus
+  walletClass: WalletCohort
   lastAnalysed: String
 }
 
 type WalletPage {
   nodes: [WalletListItem!]!
   total: Int!
+}
+
+type WalletServingSummary {
+  walletClass: WalletCohort!
+  totalTxCount: Int!
+  usdtTxCount: Int!
+  trxTxCountExcl4444: Int!
+  usdtVolume: Float
+  txLifetimeDays: Float
+  minHopLevel: Int
+  primarySeedAddress: String
+  seedCount: Int!
+  s5Score: Float
+  blacklistedUtc: String
+  snapshotId: String!
 }
 
 type TraceLabel {
@@ -76,8 +99,9 @@ type TraceLabel {
 
 type TraceRule {
   code: String!
-  triggered: Boolean!
+  triggered: Boolean
   summary: String!
+  metric: String
 }
 
 type TraceNode {
@@ -91,6 +115,13 @@ type TraceNode {
   confidence: WalletConfidence
   volumeUsdt: Float!
   intermediary: IntermediaryClass
+  walletClass: WalletCohort
+  totalTxCount: Int
+  usdtTxCount: Int
+  trxTxCountExcl4444: Int
+  txLifetimeDays: Float
+  s5Score: Float
+  inSnapshot: Boolean
   labels: [TraceLabel!]!
   rules: [TraceRule!]!
   subject: Boolean!
@@ -100,11 +131,12 @@ type TraceEdge {
   id: ID!
   from: String!
   to: String!
-  amountUsdt: Float!
+  amountUsdt: Float
   txHash: String!
-  timestamp: String!
+  timestamp: String
   hop: Int!
   direction: TraceEdgeDirection!
+  txStatus: String
 }
 
 type TraceDisclosureReasonParams {
@@ -142,12 +174,18 @@ type WalletDetail {
   wallet: WalletListItem!
   flags: [String!]!
   simulated: Boolean!
+  inSnapshot: Boolean
+  rules: [TraceRule!]
+  servingSummary: WalletServingSummary
 }
 
 type WalletScreening {
   wallet: WalletListItem!
   flags: [String!]!
   simulated: Boolean!
+  inSnapshot: Boolean
+  rules: [TraceRule!]
+  servingSummary: WalletServingSummary
 }
 
 extend type Query {

@@ -312,7 +312,9 @@ describe('buildTraceGraph', () => {
       ],
     });
 
-    expect(graph.edges.every((edge) => edge.amountUsdt >= 50)).toBe(true);
+    expect(
+      graph.edges.every((edge) => edge.amountUsdt !== null && edge.amountUsdt >= 50),
+    ).toBe(true);
     expect(new Set(graph.nodes.map((node) => node.address))).toEqual(
       new Set([SUBJECT, a, c]),
     );
@@ -448,7 +450,9 @@ describe('buildTraceGraph', () => {
     // the cap run first it would have taken the slot. Filtered first, its
     // transfers are gone and it never enters the ranking.
     expect(graph.nodes.map((node) => node.address)).toEqual([SUBJECT, rich]);
-    expect(graph.edges.every((edge) => edge.amountUsdt >= 500)).toBe(true);
+    expect(
+      graph.edges.every((edge) => edge.amountUsdt !== null && edge.amountUsdt >= 500),
+    ).toBe(true);
     expect(graph.disclosure).toMatchObject({
       truncated: false,
       coverage: 'complete',

@@ -4,10 +4,13 @@ import {
   bandBadge,
   bandBar,
   bandLabel,
+  cohortBadge,
+  cohortLabel,
   confidenceLabel,
   decisionLabel,
   directionLabel,
   formatListedDate,
+  formatScore,
   formatUtcTimestamp,
   formatUsdt,
   intermediaryLabel,
@@ -21,6 +24,7 @@ import {
   labelTierSchema,
   traceEdgeDirectionSchema,
   walletBandSchema,
+  walletCohortSchema,
   walletConfidenceSchema,
 } from '@repo/contracts'
 
@@ -120,5 +124,22 @@ describe('wallet vocabulary', () => {
     }
     expect(bandBadge.high).toContain('text-destructive')
     expect(NEUTRAL_BAND).not.toBe('')
+  })
+
+  it('gives every Phase-1 cohort a distinct label and never labels unlabeled as licit', () => {
+    for (const cohort of walletCohortSchema.options) {
+      for (const language of languages) {
+        expect(cohortLabel(cohort, language)).not.toBe('')
+      }
+      expect(cohortBadge[cohort]).not.toBe('')
+    }
+    expect(cohortLabel('unlabeled', 'en').toLowerCase()).not.toContain('licit')
+    expect(cohortLabel('unlabeled', 'en').toLowerCase()).not.toContain('safe')
+  })
+
+  it('formats small calibrated scores with 4 decimals so they never round to 0.00', () => {
+    expect(formatScore(0.82)).toBe('0.82')
+    expect(formatScore(0.005186)).toBe('0.0052')
+    expect(formatScore(0)).toBe('0.00')
   })
 })

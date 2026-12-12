@@ -53,7 +53,8 @@ describe('mockTraceNeighbourhood', () => {
       expect(transfer.from).not.toBe(transfer.to);
       expect(transfer.amountUsdt).toBeGreaterThanOrEqual(100);
       expect(transfer.amountUsdt).toBeLessThan(50_100);
-      expect(Number.isNaN(Date.parse(transfer.timestamp))).toBe(false);
+      expect(transfer.timestamp).not.toBeNull();
+      expect(Number.isNaN(Date.parse(transfer.timestamp as string))).toBe(false);
     }
     expect(txids.size).toBe(transfers.length);
   });
