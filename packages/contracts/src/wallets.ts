@@ -21,6 +21,18 @@ export const decisionStatusSchema = z.enum(['open', 'flagged', 'cleared']);
 export type DecisionStatus = z.infer<typeof decisionStatusSchema>;
 
 /**
+ * The four wallet cohorts from the Phase-1 serving snapshot.
+ * `unlabeled` is provisional / unverified and must NEVER be displayed as `licit` or "safe".
+ */
+export const walletCohortSchema = z.enum([
+  'illicit',
+  'suspicious',
+  'licit',
+  'unlabeled',
+]);
+export type WalletCohort = z.infer<typeof walletCohortSchema>;
+
+/**
  * A TRON base58 address: `T` plus 33 base58 characters. Structural only; the
  * checksum is verified when a real chain client lands.
  */
@@ -37,6 +49,7 @@ export const walletListItemSchema = z.object({
   confidence: walletConfidenceSchema.nullable(),
   labelTier: labelTierSchema.nullable(),
   decisionStatus: decisionStatusSchema.nullable(),
+  walletClass: walletCohortSchema.nullable().optional(),
   lastAnalysed: z.string().datetime().nullable(),
 });
 export type WalletListItem = z.infer<typeof walletListItemSchema>;
@@ -96,15 +109,33 @@ export const traceLabelSchema = z.object({
 export type TraceLabel = z.infer<typeof traceLabelSchema>;
 
 /**
- * One baseline rule's state. Codes are the product's R1–R6, never the
- * prototype's invented FR codes.
+ * One baseline rule's state. Codes are the product's R1–R6 or DPA S1–S6,
+ * never the prototype's invented FR codes.
+ * `triggered: null` means insufficient activity / ineligible (never zero risk).
  */
 export const traceRuleSchema = z.object({
-  code: z.string().regex(/^R[1-6]$/, 'expected a rule code from R1 to R6'),
-  triggered: z.boolean(),
+  code: z.string().regex(/^[RS][1-6]$/, 'expected a rule code from R1 to R6 or S1 to S6'),
+  triggered: z.boolean().nullable(),
   summary: z.string().min(1),
+  metric: z.string().nullable().optional(),
 });
 export type TraceRule = z.infer<typeof traceRuleSchema>;
+
+export const walletServingSummarySchema = z.object({
+  walletClass: walletCohortSchema,
+  totalTxCount: z.number().int().min(0),
+  usdtTxCount: z.number().int().min(0),
+  trxTxCountExcl4444: z.number().int().min(0),
+  usdtVolume: z.number().min(0).nullable(),
+  txLifetimeDays: z.number().min(0).nullable(),
+  minHopLevel: z.number().int().min(0).nullable(),
+  primarySeedAddress: tronAddressSchema.nullable(),
+  seedCount: z.number().int().min(0),
+  s5Score: z.number().min(0).nullable(),
+  blacklistedUtc: z.string().datetime().nullable(),
+  snapshotId: z.string(),
+});
+export type WalletServingSummary = z.infer<typeof walletServingSummarySchema>;
 
 export const traceNodeSchema = z.object({
   address: tronAddressSchema,
@@ -117,6 +148,13 @@ export const traceNodeSchema = z.object({
   confidence: walletConfidenceSchema.nullable(),
   volumeUsdt: z.number().min(0),
   intermediary: intermediaryClassSchema.nullable(),
+  walletClass: walletCohortSchema.nullable().optional(),
+  totalTxCount: z.number().int().min(0).nullable().optional(),
+  usdtTxCount: z.number().int().min(0).nullable().optional(),
+  trxTxCountExcl4444: z.number().int().min(0).nullable().optional(),
+  txLifetimeDays: z.number().min(0).nullable().optional(),
+  s5Score: z.number().min(0).nullable().optional(),
+  inSnapshot: z.boolean().nullable().optional(),
   labels: z.array(traceLabelSchema),
   rules: z.array(traceRuleSchema),
   /** Exactly one node is the wallet the investigator opened. */
@@ -128,18 +166,56 @@ export const traceEdgeSchema = z.object({
   id: z.string().min(1),
   from: tronAddressSchema,
   to: tronAddressSchema,
-  amountUsdt: z.number().positive(),
+  /** Nullable for Option B hop-lineage edges that omit per-tx USD amounts. */
+  amountUsdt: z.number().min(0).nullable(),
   txHash: z.string().regex(/^[0-9a-f]{64}$/, 'expected a 64-character hex txid'),
-  timestamp: z.string().datetime(),
+  /** Nullable for Option B hop-lineage edges that omit per-tx timestamps. */
+  timestamp: z.string().datetime().nullable(),
   hop: z.number().int().min(1).max(5),
   direction: traceEdgeDirectionSchema,
+  txStatus: z.string().nullable().optional(),
 });
 export type TraceEdge = z.infer<typeof traceEdgeSchema>;
 
 /**
+ * The reason a trace's coverage is partial, as the wire carries it: a
+ * machine-readable code plus its params record, never a finished sentence.
+ * The vocabulary lives in the contract so every producer (the mock now, a
+ * real chain source later) and the client's dictionary agree on it.
+ */
+export const traceDisclosureReasonCodeSchema = z.enum(['node_cap_reached']);
+export type TraceDisclosureReasonCode = z.infer<
+  typeof traceDisclosureReasonCodeSchema
+>;
+
+/**
+ * `node_cap_reached`'s params record. `nodesScoped` — the nodes in scope
+ * before the cap evicted some — exists nowhere else on the wire, so the
+ * reason carries it as a param instead of the disclosure owning a field it
+ * cannot always fill.
+ */
+export const traceDisclosureReasonParamsSchema = z.object({
+  nodeCap: z.number().int().positive(),
+  nodesKept: z.number().int().min(1),
+  nodesScoped: z.number().int().min(1),
+});
+export type TraceDisclosureReasonParams = z.infer<
+  typeof traceDisclosureReasonParamsSchema
+>;
+
+export const traceDisclosureReasonSchema = z.discriminatedUnion('code', [
+  z.object({
+    code: z.literal('node_cap_reached'),
+    params: traceDisclosureReasonParamsSchema,
+  }),
+]);
+export type TraceDisclosureReason = z.infer<typeof traceDisclosureReasonSchema>;
+
+/**
  * What the server actually did: the depth asked for and reached, how many
  * nodes the cap allowed, and whether the index covered the flow. A truncated
- * trace must never claim complete coverage.
+ * trace must never claim complete coverage, and its reason must agree with
+ * the disclosure it explains.
  */
 export const traceDisclosureSchema = z
   .object({
@@ -152,7 +228,7 @@ export const traceDisclosureSchema = z
     coverage: coverageStatusSchema,
     loadedTransfers: z.number().int().min(0),
     reportedTransfers: z.number().int().min(0),
-    reason: z.string().min(1).nullable(),
+    reason: traceDisclosureReasonSchema.nullable(),
   })
   .superRefine((disclosure, ctx) => {
     if (disclosure.depthReached > disclosure.depthRequested) {
@@ -182,6 +258,38 @@ export const traceDisclosureSchema = z
         path: ['reason'],
         message: 'partial coverage must say why',
       });
+    }
+    if (disclosure.truncated) {
+      if (disclosure.reason?.code !== 'node_cap_reached') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['reason'],
+          message: 'a truncated trace must say the node cap was reached',
+        });
+      } else {
+        const { params } = disclosure.reason;
+        if (params.nodeCap !== disclosure.nodeCap) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['reason', 'params', 'nodeCap'],
+            message: "the reason's node cap must match the disclosure",
+          });
+        }
+        if (params.nodesKept !== disclosure.nodesReturned) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['reason', 'params', 'nodesKept'],
+            message: "the reason's kept nodes must match the nodes returned",
+          });
+        }
+        if (params.nodesScoped < params.nodesKept) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['reason', 'params', 'nodesScoped'],
+            message: 'the scoped nodes cannot be fewer than the kept nodes',
+          });
+        }
+      }
     }
     if (disclosure.loadedTransfers > disclosure.reportedTransfers) {
       ctx.addIssue({
@@ -267,12 +375,16 @@ export type WalletGraphInput = z.infer<typeof walletGraphInputSchema>;
 
 /**
  * A wallet page's data. The graph is a separate query: the detail payload
- * carries only the wallet, its flags and the simulation marker.
+ * carries the wallet, its flags, simulation marker, and optional Phase-1
+ * serving explainability (`rules`, `inSnapshot`, `servingSummary`).
  */
 export const walletDetailSchema = z.object({
   wallet: walletListItemSchema,
   flags: z.array(z.string()),
   simulated: z.boolean(),
+  inSnapshot: z.boolean().nullable().optional(),
+  rules: z.array(traceRuleSchema).nullable().optional(),
+  servingSummary: walletServingSummarySchema.nullable().optional(),
 });
 export type WalletDetail = z.infer<typeof walletDetailSchema>;
 

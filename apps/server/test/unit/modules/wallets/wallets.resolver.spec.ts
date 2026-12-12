@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { walletTraceGraphSchema } from '@repo/contracts';
+import { MockWalletScorer } from '../../../../src/modules/wallets/mock-scorer.adapter.ts';
 import { WalletsResolver } from '../../../../src/modules/wallets/wallets.resolver.ts';
 import { WalletsService } from '../../../../src/modules/wallets/wallets.service.ts';
 import { makeFakeDb } from '../../../support/effect-test.ts';
@@ -8,7 +9,9 @@ const ADDRESS = 'TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7';
 
 function createResolver() {
   const db = makeFakeDb();
-  const resolver = new WalletsResolver(new WalletsService(db as never));
+  const resolver = new WalletsResolver(
+    new WalletsService(db as never, new MockWalletScorer()),
+  );
   return { resolver, db };
 }
 
@@ -35,7 +38,9 @@ describe('WalletsResolver.walletGraph', () => {
       minValueUsdt: 7_500,
     });
     expect(Math.max(...graph.nodes.map((node) => node.hop))).toBeLessThanOrEqual(2);
-    expect(graph.edges.every((edge) => edge.amountUsdt >= 7_500)).toBe(true);
+    expect(
+      graph.edges.every((edge) => edge.amountUsdt !== null && edge.amountUsdt >= 7_500),
+    ).toBe(true);
   });
 
   it('serves the documented defaults when the optional arguments are absent', async () => {
@@ -75,7 +80,6 @@ describe('WalletsResolver.walletGraph', () => {
       truncated: true,
       coverage: 'partial',
     });
-    expect(graph.disclosure.reason).toMatch(/cap/i);
     expect(graph.disclosure.loadedTransfers).toBeLessThan(
       graph.disclosure.reportedTransfers,
     );

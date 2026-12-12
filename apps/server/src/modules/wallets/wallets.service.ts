@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Effect } from 'effect';
 import { sql } from 'drizzle-orm';
 import { InjectDrizzle } from '@nest-native/drizzle';
@@ -13,6 +13,7 @@ import {
   type WalletScreening,
   type WalletTraceGraph,
 } from '@repo/contracts';
+import type { ServingScreeningOutcome } from '../../domain/screening/serving-screening.ts';
 import { extractRows } from '../../common/db.ts';
 import type { AppDatabase } from '../../database.ts';
 import {
@@ -22,7 +23,19 @@ import {
   withResilience,
   type ValidationFailure,
 } from '../../common/effect/index.ts';
-import { mockTraceGraph, screenAddress } from './wallets.mock.ts';
+import { buildTraceGraph } from '../../domain/trace/trace-graph.ts';
+import { mockTraceNeighbourhood } from './wallets.mock.ts';
+import {
+  asEffect,
+  isServingOutcome,
+  TRACE_SOURCE,
+  WALLET_SCORER,
+  WALLET_SERVING_ENRICHER,
+  type TraceSource,
+  type WalletScorer,
+  type WalletScorerOutcome,
+  type WalletServingEnricher,
+} from './scoring.ts';
 
 type WalletError = ValidationFailure | DbFailure;
 
@@ -33,6 +46,9 @@ type WalletRow = {
   confidence: string | null;
   label_tier: string | null;
   decision_status: string | null;
+  wallet_class?: string | null;
+  simulated?: boolean | null;
+  flags: string[] | null;
   last_analysed: Date | string | null;
 };
 
@@ -44,6 +60,9 @@ function toWalletListItem(row: WalletRow): WalletListItem {
     confidence: row.confidence as WalletListItem['confidence'],
     labelTier: row.label_tier as WalletListItem['labelTier'],
     decisionStatus: row.decision_status as WalletListItem['decisionStatus'],
+    ...(row.wallet_class !== undefined
+      ? { walletClass: row.wallet_class as WalletListItem['walletClass'] }
+      : {}),
     // Raw `execute` returns timestamps as strings on this driver; a Drizzle
     // select would hand back a Date. Accept both rather than guess.
     lastAnalysed:
@@ -54,31 +73,95 @@ function toWalletListItem(row: WalletRow): WalletListItem {
 }
 
 /**
- * A row plus everything the mock scorer knows about the address. Reading it
- * back is a pure re-derivation rather than a second write, so a re-screen and
- * a read can never disagree.
+ * The read path's single source of truth: whatever the last screening
+ * persisted is exactly what the caller sees, never a fresh re-derivation.
+ * Rows scored before the flags column existed read as flagless until the
+ * backfill re-scores them.
  */
-function toWalletDetail(address: string, row: WalletRow): WalletDetail {
-  if (row.score === null) {
+function toDetail(
+  row: WalletRow,
+  serving?: ServingScreeningOutcome | null,
+): WalletDetail {
+  const wallet = toWalletListItem(row);
+  const base: WalletDetail = {
+    wallet:
+      serving && serving.walletClass !== undefined && wallet.walletClass === undefined
+        ? { ...wallet, walletClass: serving.walletClass }
+        : wallet,
+    flags: row.flags ?? [],
+    simulated:
+      serving !== undefined && serving !== null
+        ? false
+        : (row.simulated ?? true),
+  };
+
+  if (serving) {
     return {
-      wallet: toWalletListItem(row),
-      flags: [],
-      simulated: true,
+      ...base,
+      inSnapshot: serving.inSnapshot,
+      rules: [...serving.rules],
+      servingSummary: serving.servingSummary,
     };
   }
 
-  const mock = screenAddress(address);
+  return base;
+}
+
+/**
+ * One screening result as the wire contract presents it. `simulated` reflects
+ * the active scorer adapter (`true` for deterministic mock, `false` for the
+ * Option B `wallet_serving` snapshot).
+ */
+function presentScreening(
+  address: string,
+  screening: WalletScorerOutcome,
+  lastAnalysed: string | null,
+): WalletScreening {
+  if (isServingOutcome(screening)) {
+    return {
+      wallet: {
+        address,
+        score: screening.score,
+        band: screening.band,
+        confidence: screening.confidence,
+        labelTier: screening.labelTier,
+        decisionStatus: screening.decisionStatus,
+        walletClass: screening.walletClass,
+        lastAnalysed: screening.lastAnalysed ?? lastAnalysed,
+      },
+      flags: [...screening.flags],
+      simulated: false,
+      inSnapshot: screening.inSnapshot,
+      rules: [...screening.rules],
+      servingSummary: screening.servingSummary,
+    };
+  }
 
   return {
-    wallet: toWalletListItem(row),
-    flags: mock.flags,
+    wallet: {
+      address,
+      score: screening.score,
+      band: screening.band,
+      confidence: screening.confidence,
+      labelTier: screening.labelTier,
+      decisionStatus: screening.decisionStatus,
+      lastAnalysed,
+    },
+    flags: [...screening.flags],
     simulated: true,
   };
 }
 
 @Injectable()
 export class WalletsService {
-  constructor(@InjectDrizzle() private readonly db: AppDatabase) {}
+  constructor(
+    @InjectDrizzle() private readonly db: AppDatabase,
+    @Inject(WALLET_SCORER) private readonly scorer: WalletScorer,
+    @Optional() @Inject(TRACE_SOURCE) private readonly traceSource?: TraceSource,
+    @Optional()
+    @Inject(WALLET_SERVING_ENRICHER)
+    private readonly servingEnricher?: WalletServingEnricher,
+  ) {}
 
   list(input: unknown): Effect.Effect<WalletPage, WalletError> {
     const self = this;
@@ -120,33 +203,38 @@ export class WalletsService {
   }
 
   /**
-   * Screen one wallet with the deterministic mock scorer and persist the
-   * result into the read model, so the list reflects the run.
+   * Screen one wallet through the scorer port and persist the result whole —
+   * flags included — so every later read projects the row and nothing else.
    */
   screen(input: unknown): Effect.Effect<WalletScreening, WalletError> {
     const self = this;
     return withResilience(
       Effect.gen(function* () {
         const { address } = yield* parse(walletAddressInputSchema, input);
-        const mock = screenAddress(address);
+        const screening = yield* asEffect(self.scorer.screen(address));
+        const serving = isServingOutcome(screening) ? screening : null;
 
         const rows = extractRows<WalletRow>(
           yield* tryDb(() =>
             self.db.execute(sql`
               insert into wallets
-                (address, score, band, confidence, label_tier, decision_status, last_analysed)
+                (address, score, band, confidence, label_tier, decision_status,
+                 flags, last_analysed)
               values
-                (${address}, ${mock.score}, ${mock.band}, ${mock.confidence},
-                 ${mock.labelTier}, ${mock.decisionStatus}, now())
+                (${address}, ${screening.score}, ${screening.band},
+                 ${screening.confidence}, ${screening.labelTier},
+                 ${screening.decisionStatus}, ${sql.param([...screening.flags])},
+                 now())
               on conflict (address) do update set
                 score = excluded.score,
                 band = excluded.band,
                 confidence = excluded.confidence,
                 label_tier = excluded.label_tier,
                 decision_status = excluded.decision_status,
+                flags = excluded.flags,
                 last_analysed = excluded.last_analysed
               returning address, score, band, confidence, label_tier,
-                        decision_status, last_analysed
+                        decision_status, flags, last_analysed
             `),
           ),
         );
@@ -162,7 +250,7 @@ export class WalletsService {
           );
         }
 
-        return toWalletDetail(address, row);
+        return toDetail(row, serving);
       }),
       { idempotent: true },
     );
@@ -178,7 +266,7 @@ export class WalletsService {
           yield* tryDb(() =>
             self.db.execute(sql`
               select address, score, band, confidence, label_tier,
-                     decision_status, last_analysed
+                     decision_status, flags, last_analysed
               from wallets
               where address = ${address}
               limit 1
@@ -187,52 +275,59 @@ export class WalletsService {
         );
 
         const row = rows[0];
-        return row ? toWalletDetail(address, row) : null;
+        if (!row) return null;
+
+        const serving = self.servingEnricher
+          ? yield* self.servingEnricher.lookup(address)
+          : null;
+
+        return toDetail(row, serving);
       }),
       { idempotent: true },
     );
   }
 
   /**
-   * The landing page's anonymous screening: same deterministic result, no row
-   * written. Persisting is the signed-in investigator's action.
+   * The landing page's anonymous screening: the scorer's fresh result,
+   * presented and forgotten. No row is written — persisting is the signed-in
+   * investigator's action, so a later `screen` overwriting the row is the
+   * intended outcome, not a disagreement.
    */
   preview(input: unknown): Effect.Effect<WalletScreening, WalletError> {
+    const self = this;
     return Effect.gen(function* () {
       const { address } = yield* parse(walletAddressInputSchema, input);
-      const mock = screenAddress(address);
+      const screening = yield* asEffect(self.scorer.screen(address));
 
-      return {
-        wallet: {
-          address,
-          score: mock.score,
-          band: mock.band,
-          confidence: mock.confidence,
-          labelTier: mock.labelTier,
-          decisionStatus: mock.decisionStatus,
-          lastAnalysed: new Date().toISOString(),
-        },
-        flags: mock.flags,
-        simulated: true,
-      };
+      return presentScreening(address, screening, new Date().toISOString());
     });
   }
 
   /**
    * The trace graph is its own query: depth and the minimum transfer value
-   * refetch the graph without re-reading the wallet row. The builder is pure
-   * and deterministic, so the payload is parsed against the shared contract
-   * before it leaves the service.
+   * refetch the graph without re-reading the wallet row. The service composes
+   * the trace source adapter with the domain trace policy; the payload is
+   * parsed against the shared contract before it leaves the service.
    */
   graph(input: unknown): Effect.Effect<WalletTraceGraph, WalletError> {
+    const self = this;
     return Effect.gen(function* () {
       const { address, depth, minValueUsdt } = yield* parse(
         walletGraphInputSchema,
         input,
       );
 
+      const neighbourhood = self.traceSource
+        ? yield* asEffect(self.traceSource.loadNeighbourhood(address, depth))
+        : mockTraceNeighbourhood(address, depth);
+
       return walletTraceGraphSchema.parse(
-        mockTraceGraph({ address, depth, minValueUsdt }),
+        buildTraceGraph({
+          address,
+          depth,
+          minValueUsdt,
+          ...neighbourhood,
+        }),
       );
     });
   }

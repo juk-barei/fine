@@ -253,7 +253,13 @@ describe('wallet trace graph contract', () => {
     ).toBe(false);
     expect(
       traceDisclosureSchema.safeParse(
-        disclosure({ coverage: 'partial', reason: 'index stopped short' }),
+        disclosure({
+          coverage: 'partial',
+          reason: {
+            code: 'node_cap_reached',
+            params: { nodeCap: 500, nodesKept: 2, nodesScoped: 7 },
+          },
+        }),
       ).success,
     ).toBe(true);
   });
@@ -264,9 +270,69 @@ describe('wallet trace graph contract', () => {
     ).toBe(false);
     expect(
       traceDisclosureSchema.safeParse(
-        disclosure({ truncated: true, coverage: 'partial', reason: 'node cap' }),
+        disclosure({
+          truncated: true,
+          coverage: 'partial',
+          reason: {
+            code: 'node_cap_reached',
+            params: { nodeCap: 500, nodesKept: 2, nodesScoped: 7 },
+          },
+        }),
       ).success,
     ).toBe(true);
+  });
+
+  it('rejects a reason outside the structured vocabulary', () => {
+    expect(
+      traceDisclosureSchema.safeParse(
+        disclosure({
+          truncated: true,
+          coverage: 'partial',
+          reason: 'node cap reached, trust me',
+        }),
+      ).success,
+    ).toBe(false);
+    expect(
+      traceDisclosureSchema.safeParse(
+        disclosure({
+          truncated: true,
+          coverage: 'partial',
+          reason: {
+            code: 'index_lag',
+            params: { nodeCap: 500, nodesKept: 2, nodesScoped: 7 },
+          },
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  it('rejects a reason that contradicts the disclosure it explains', () => {
+    const reason = (params: Record<string, number>) => ({
+      code: 'node_cap_reached',
+      params,
+    });
+    const truncated = (params: Record<string, number>) =>
+      disclosure({
+        truncated: true,
+        coverage: 'partial',
+        reason: reason(params),
+      });
+
+    expect(
+      traceDisclosureSchema.safeParse(
+        truncated({ nodeCap: 300, nodesKept: 2, nodesScoped: 7 }),
+      ).success,
+    ).toBe(false);
+    expect(
+      traceDisclosureSchema.safeParse(
+        truncated({ nodeCap: 500, nodesKept: 3, nodesScoped: 7 }),
+      ).success,
+    ).toBe(false);
+    expect(
+      traceDisclosureSchema.safeParse(
+        truncated({ nodeCap: 500, nodesKept: 2, nodesScoped: 1 }),
+      ).success,
+    ).toBe(false);
   });
 
   it('rejects a depth reached beyond the depth requested and an overflowing cap', () => {
@@ -324,13 +390,31 @@ describe('wallet trace graph contract', () => {
     expect(walletTraceGraphSchema.safeParse(mismatched).success).toBe(false);
   });
 
-  it('rejects a rule code outside R1-R6', () => {
+  it('rejects a rule code outside R1-R6 or S1-S6 and accepts S1-S6 with nullable triggered', () => {
     const payload = graph();
     payload.nodes[0] = node({
       rules: [{ code: 'FR-3.1', triggered: true, summary: 'invented' }],
     });
 
     expect(walletTraceGraphSchema.safeParse(payload).success).toBe(false);
+
+    const servingPayload = graph();
+    servingPayload.nodes[0] = node({
+      walletClass: 'suspicious',
+      trxTxCountExcl4444: 42,
+      rules: [
+        { code: 'S1', triggered: true, summary: 'Pass-through speed', metric: 'min hold 45s' },
+        { code: 'S3', triggered: null, summary: 'Topology', metric: 'pending 1.5h batch' },
+      ],
+    });
+    servingPayload.edges[0] = {
+      ...servingPayload.edges[0],
+      amountUsdt: null,
+      timestamp: null,
+      txStatus: 'ok',
+    };
+
+    expect(walletTraceGraphSchema.safeParse(servingPayload).success).toBe(true);
   });
 
   it('accepts a label with a listing date and rejects a non-date one', () => {

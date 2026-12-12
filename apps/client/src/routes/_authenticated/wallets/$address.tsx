@@ -4,10 +4,18 @@ import { AlertTriangle, ArrowLeft, ShieldCheck } from 'lucide-react'
 import { tronAddressSchema, type WalletDetail } from '@repo/contracts'
 import { Button, CopyButton } from '@/components/atom'
 import { Sidebar, WalletTraceGraph } from '@/components/organisms'
-import { bandBadge, bandBar } from '@/components/organisms/wallets/band-styles'
+import {
+  bandBadge,
+  bandBar,
+  cohortBadge,
+  cohortLabel,
+  formatScore,
+  formatUsdt,
+  notAvailableLabel,
+} from '@/components/organisms/wallets/vocabulary'
 import { GraphQLRequestError } from '@/lib/graphql'
 import { useWalletDetail } from '@/lib/wallets'
-import type { SupportedLanguage } from '@/i18n'
+import { t, type SupportedLanguage } from '@/i18n'
 
 export const Route = createFileRoute('/_authenticated/wallets/$address')({
   component: WalletDetailPage,
@@ -98,9 +106,10 @@ function WalletDetailView({
   language: SupportedLanguage
 }) {
   const navigate = useNavigate()
-  const { wallet, flags } = detail
+  const { wallet, flags, rules, servingSummary, inSnapshot, simulated } = detail
   const score = wallet.score
   const band = wallet.band
+  const cohort = servingSummary?.walletClass ?? wallet.walletClass ?? null
 
   return (
     <>
@@ -110,7 +119,11 @@ function WalletDetailView({
             {wallet.address}
           </h1>
           <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-            <span>Simulated scoring — deterministic mock result</span>
+            <span>
+              {simulated
+                ? t(language, (dictionary) => dictionary.wallet.simulatedSource)
+                : t(language, (dictionary) => dictionary.wallet.snapshotSource)}
+            </span>
             <CopyButton textToCopy={wallet.address} size="sm" />
           </div>
         </div>
@@ -126,19 +139,25 @@ function WalletDetailView({
 
       <div className="mt-8 max-w-4xl">
         <section>
-          {score !== null && band !== null ? (
+          {inSnapshot === false ? (
+            <div className="rounded-xl border border-dashed bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+              {t(language, (dictionary) => dictionary.wallet.unseenInSnapshot)}
+            </div>
+          ) : score !== null && band !== null ? (
             <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
               <div>
                 <p className="text-xs text-muted-foreground">Risk score</p>
                 <p className="mt-1 text-5xl font-semibold tabular-nums tracking-tight">
-                  {score.toFixed(2)}
+                  {formatScore(score)}
                 </p>
               </div>
               <div className="min-w-48 flex-1">
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
                   <div
                     className={`h-full rounded-full ${bandBar[band]}`}
-                    style={{ width: `${Math.round(score * 100)}%` }}
+                    style={{
+                      width: `${Math.max(score > 0 ? 2 : 0, Math.round(score * 100))}%`,
+                    }}
                   />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -147,6 +166,13 @@ function WalletDetailView({
                   >
                     {band} risk
                   </span>
+                  {cohort ? (
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${cohortBadge[cohort]}`}
+                    >
+                      {cohortLabel(cohort, language)}
+                    </span>
+                  ) : null}
                   {wallet.decisionStatus ? (
                     <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize">
                       {wallet.decisionStatus}
@@ -156,23 +182,47 @@ function WalletDetailView({
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              Not scored yet — this wallet exists without a screening result.
-            </p>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {cohort ? (
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${cohortBadge[cohort]}`}
+                  >
+                    {cohortLabel(cohort, language)}
+                  </span>
+                ) : null}
+                {score !== null ? (
+                  <span className="font-mono text-xs text-muted-foreground">
+                    p(illicit) = {formatScore(score)}
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {servingSummary && servingSummary.totalTxCount <= 1
+                  ? t(
+                      language,
+                      (dictionary) => dictionary.wallet.insufficientActivity,
+                    )
+                  : 'Not scored yet — this wallet exists without a screening result.'}
+              </p>
+            </div>
           )}
         </section>
 
         <section className="mt-6 border-t pt-6">
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
-              ['Confidence', wallet.confidence ?? '—'],
-              ['Label tier', wallet.labelTier?.replace('_', ' ') ?? '—'],
-              ['Decision', wallet.decisionStatus ?? '—'],
+              ['Confidence', wallet.confidence ?? notAvailableLabel(language)],
+              [
+                'Label tier',
+                wallet.labelTier?.replace('_', ' ') ?? notAvailableLabel(language),
+              ],
+              ['Decision', wallet.decisionStatus ?? notAvailableLabel(language)],
               [
                 'Analysed',
                 wallet.lastAnalysed
                   ? new Date(wallet.lastAnalysed).toLocaleString()
-                  : '—',
+                  : notAvailableLabel(language),
               ],
             ].map(([label, value]) => (
               <div key={label}>
@@ -181,9 +231,95 @@ function WalletDetailView({
               </div>
             ))}
           </dl>
+
+          {servingSummary ? (
+            <dl className="mt-4 grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-4">
+              <div>
+                <dt className="text-xs text-muted-foreground">USDT volume</dt>
+                <dd className="mt-1 text-sm font-medium tabular-nums">
+                  {servingSummary.usdtVolume !== null
+                    ? formatUsdt(Math.round(servingSummary.usdtVolume))
+                    : notAvailableLabel(language)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">USDT txs</dt>
+                <dd className="mt-1 text-sm font-medium tabular-nums">
+                  {servingSummary.usdtTxCount.toLocaleString()}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  TRX txs (excl. 4444)
+                </dt>
+                <dd className="mt-1 text-sm font-medium tabular-nums">
+                  {servingSummary.trxTxCountExcl4444.toLocaleString()}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Lifetime</dt>
+                <dd className="mt-1 text-sm font-medium tabular-nums">
+                  {servingSummary.txLifetimeDays !== null
+                    ? `${servingSummary.txLifetimeDays.toFixed(1)} days`
+                    : notAvailableLabel(language)}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
         </section>
 
-        {score !== null ? (
+        {rules && rules.length > 0 ? (
+          <section className="mt-6 border-t pt-6">
+            <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+              Rule breakdown (S1–S6)
+            </p>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {rules.map((rule) => (
+                <li
+                  key={rule.code}
+                  className="flex items-start justify-between gap-2 rounded-xl border bg-muted/15 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-mono font-semibold">{rule.code}</span>
+                    <p className="mt-0.5 text-muted-foreground">{rule.summary}</p>
+                    {rule.metric ? (
+                      <p className="mt-0.5 font-mono text-[11px] text-foreground/80">
+                        {rule.metric}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span
+                    className={`shrink-0 text-right text-[10px] font-semibold uppercase tracking-wider ${
+                      rule.triggered === true
+                        ? 'text-destructive'
+                        : 'text-muted-foreground'
+                    }`}
+                  >
+                    {rule.triggered === null
+                      ? t(
+                          language,
+                          (dictionary) =>
+                            dictionary.traceGraph.inspector.ruleIneligible,
+                        )
+                      : rule.triggered
+                        ? t(
+                            language,
+                            (dictionary) =>
+                              dictionary.traceGraph.inspector.triggered,
+                          )
+                        : t(
+                            language,
+                            (dictionary) =>
+                              dictionary.traceGraph.inspector.notTriggered,
+                          )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {score !== null || inSnapshot === true ? (
           <section className="mt-6 border-t pt-6">
             <WalletTraceGraph address={wallet.address} language={language} />
           </section>

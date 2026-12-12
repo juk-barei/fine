@@ -1,0 +1,923 @@
+{
+  "id": "abf21069-4fe2-4977-aa0d-61c2fb34bb42",
+  "prevId": "e6b1c01a-b81c-4c4d-a83a-2f23d7aabc7f",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.account": {
+      "name": "account",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "account_user_id_idx": {
+          "name": "account_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "account_user_id_user_id_fk": {
+          "name": "account_user_id_user_id_fk",
+          "tableFrom": "account",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.session": {
+      "name": "session",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "impersonated_by": {
+          "name": "impersonated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "session_user_id_idx": {
+          "name": "session_user_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_user_id_fk": {
+          "name": "session_user_id_user_id_fk",
+          "tableFrom": "session",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user": {
+      "name": "user",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_name": {
+          "name": "first_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_name": {
+          "name": "last_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'user'"
+        },
+        "banned": {
+          "name": "banned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "ban_reason": {
+          "name": "ban_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ban_expires": {
+          "name": "ban_expires",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.verification": {
+      "name": "verification",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wallet_hop_serving": {
+      "name": "wallet_hop_serving",
+      "schema": "",
+      "columns": {
+        "wallet_address": {
+          "name": "wallet_address",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seed_address": {
+          "name": "seed_address",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_address": {
+          "name": "parent_address",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "via_tx_hash": {
+          "name": "via_tx_hash",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hop_level": {
+          "name": "hop_level",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direction": {
+          "name": "direction",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "via_tx_status": {
+          "name": "via_tx_status",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "idx_hop_wallet": {
+          "name": "idx_hop_wallet",
+          "columns": [
+            {
+              "expression": "wallet_address",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hop_level",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_hop_parent": {
+          "name": "idx_hop_parent",
+          "columns": [
+            {
+              "expression": "parent_address",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hop_level",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_hop_seed": {
+          "name": "idx_hop_seed",
+          "columns": [
+            {
+              "expression": "seed_address",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hop_level",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wallet_serving": {
+      "name": "wallet_serving",
+      "schema": "",
+      "columns": {
+        "address": {
+          "name": "address",
+          "type": "varchar(40)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "wallet_class": {
+          "name": "wallet_class",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "min_hop_level": {
+          "name": "min_hop_level",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "primary_seed_address": {
+          "name": "primary_seed_address",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seed_count": {
+          "name": "seed_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "blacklisted_utc": {
+          "name": "blacklisted_utc",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_tx_count": {
+          "name": "total_tx_count",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usdt_tx_count": {
+          "name": "usdt_tx_count",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trx_tx_count_excl_4444": {
+          "name": "trx_tx_count_excl_4444",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usdt_volume": {
+          "name": "usdt_volume",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tx_lifetime_days": {
+          "name": "tx_lifetime_days",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_passthrough_sec_usdt": {
+          "name": "min_passthrough_sec_usdt",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "in_out_vol_ratio_usdt": {
+          "name": "in_out_vol_ratio_usdt",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "burst_ratio_usdt": {
+          "name": "burst_ratio_usdt",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "burst_ratio_usdt_any": {
+          "name": "burst_ratio_usdt_any",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "in_degree_usdt": {
+          "name": "in_degree_usdt",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "out_degree_usdt": {
+          "name": "out_degree_usdt",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fan_out_in_ratio_usdt": {
+          "name": "fan_out_in_ratio_usdt",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_cv_usdt": {
+          "name": "amount_cv_usdt",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "jaccard_index": {
+          "name": "jaccard_index",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cv_delta_t_all": {
+          "name": "cv_delta_t_all",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "log1p_total_tx_count": {
+          "name": "log1p_total_tx_count",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "log1p_usdt_volume": {
+          "name": "log1p_usdt_volume",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "log1p_tx_lifetime_days": {
+          "name": "log1p_tx_lifetime_days",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "log1p_cv_delta_t_all": {
+          "name": "log1p_cv_delta_t_all",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "log1p_cv_delta_t_out": {
+          "name": "log1p_cv_delta_t_out",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "log1p_min_passthrough_sec_usdt": {
+          "name": "log1p_min_passthrough_sec_usdt",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elig_h1": {
+          "name": "elig_h1",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elig_h2_ge5": {
+          "name": "elig_h2_ge5",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elig_h4": {
+          "name": "elig_h4",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elig_h6_all": {
+          "name": "elig_h6_all",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "elig_h6_out": {
+          "name": "elig_h6_out",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "s1_pass": {
+          "name": "s1_pass",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "s2_pass": {
+          "name": "s2_pass",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "s3_pass": {
+          "name": "s3_pass",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "s4_pass": {
+          "name": "s4_pass",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "s5_score": {
+          "name": "s5_score",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "s6_pass": {
+          "name": "s6_pass",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "risk_score": {
+          "name": "risk_score",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "snapshot_id": {
+          "name": "snapshot_id",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_wallet_serving_class_risk": {
+          "name": "idx_wallet_serving_class_risk",
+          "columns": [
+            {
+              "expression": "wallet_class",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "\"risk_score\" DESC NULLS LAST",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_wallet_serving_seed": {
+          "name": "idx_wallet_serving_seed",
+          "columns": [
+            {
+              "expression": "primary_seed_address",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"wallet_serving\".\"primary_seed_address\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wallets": {
+      "name": "wallets",
+      "schema": "",
+      "columns": {
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "score": {
+          "name": "score",
+          "type": "numeric(8, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "band": {
+          "name": "band",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confidence": {
+          "name": "confidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "label_tier": {
+          "name": "label_tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_status": {
+          "name": "decision_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wallet_class": {
+          "name": "wallet_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "simulated": {
+          "name": "simulated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "flags": {
+          "name": "flags",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_analysed": {
+          "name": "last_analysed",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "wallets_score_idx": {
+          "name": "wallets_score_idx",
+          "columns": [
+            {
+              "expression": "score",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "wallets_address_tron": {
+          "name": "wallets_address_tron",
+          "value": "\"wallets\".\"address\" ~ '^T[1-9A-HJ-NP-Za-km-z]{33}$'"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
