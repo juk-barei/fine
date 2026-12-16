@@ -6,3 +6,4 @@ export * from "./indicator-dot";
 export * from "./modal-backdrop";
 export * from "./read-only-badge";
 export * from "./status-badge";
+export * from "./language-toggle";

@@ -276,3 +276,138 @@ describe('WalletsService.graph', () => {
     expect(db.execute).not.toHaveBeenCalled();
   });
 });
+
+const USER_ID = 'user-1';
+
+function userSettingsRow(overrides: Record<string, unknown> = {}) {
+  return {
+    high_score_threshold: '0.9',
+    moderate_score_threshold: '0.45',
+    rule_count_threshold: '4',
+    indirect_exposure_threshold: '2',
+    updated_at: '2026-12-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('WalletsService with viewer thresholds', () => {
+  it('applies the viewer’s thresholds to the list and includes triggeredRuleCount', async () => {
+    const db = makeFakeDb();
+    db.execute
+      .mockResolvedValueOnce({
+        rows: [
+          walletRow({
+            score: '0.5',
+            band: 'low',
+            triggered_rule_count: '2',
+          }),
+          walletRow({
+            address: 'TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU8',
+            score: '0.2',
+            band: 'low',
+            triggered_rule_count: 4,
+          }),
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [{ total: '2' }] })
+      .mockResolvedValueOnce({ rows: [userSettingsRow()] });
+    const service = new WalletsService(db as never, makeFakeScorer());
+
+    const page = await runEffect(service.list({}, USER_ID));
+
+    expect(page.total).toBe(2);
+    expect(page.nodes[0]).toMatchObject({
+      score: 0.5,
+      band: 'moderate',
+      triggeredRuleCount: 2,
+    });
+    expect(page.nodes[1]).toMatchObject({
+      score: 0.2,
+      band: 'high',
+      triggeredRuleCount: 4,
+    });
+    expect(db.execute).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the stored band when no viewer is supplied', async () => {
+    const db = makeFakeDb();
+    db.execute
+      .mockResolvedValueOnce({
+        rows: [
+          walletRow({
+            score: '0.5',
+            band: 'low',
+            triggered_rule_count: '2',
+          }),
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [{ total: '1' }] });
+    const service = new WalletsService(db as never, makeFakeScorer());
+
+    const page = await runEffect(service.list({}));
+
+    expect(page.nodes[0]).toMatchObject({
+      band: 'low',
+      triggeredRuleCount: 2,
+    });
+    expect(db.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('applies the viewer’s thresholds on detail and counts flagged S-rules', async () => {
+    const db = makeFakeDb();
+    db.execute
+      .mockResolvedValueOnce({
+        rows: [
+          walletRow({
+            score: '0.5',
+            band: 'low',
+            flags: [
+              'S1 triggered: one',
+              'S2 triggered: two',
+              'S3 triggered: three',
+              'S4 triggered: four',
+            ],
+          }),
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [userSettingsRow()] });
+    const service = new WalletsService(db as never, makeFakeScorer());
+
+    const detail = await runEffect(
+      service.getByAddress({ address: ADDRESS }, USER_ID),
+    );
+
+    expect(detail?.wallet).toMatchObject({
+      score: 0.5,
+      band: 'high',
+      triggeredRuleCount: 4,
+    });
+    expect(db.execute).toHaveBeenCalledTimes(2);
+  });
+
+  it('raises detail band from the score threshold with zero triggered rules', async () => {
+    const db = makeFakeDb();
+    db.execute
+      .mockResolvedValueOnce({
+        rows: [
+          walletRow({
+            score: '0.5',
+            band: 'low',
+            flags: [],
+          }),
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [userSettingsRow()] });
+    const service = new WalletsService(db as never, makeFakeScorer());
+
+    const detail = await runEffect(
+      service.getByAddress({ address: ADDRESS }, USER_ID),
+    );
+
+    expect(detail?.wallet).toMatchObject({
+      score: 0.5,
+      band: 'moderate',
+      triggeredRuleCount: 0,
+    });
+  });
+});

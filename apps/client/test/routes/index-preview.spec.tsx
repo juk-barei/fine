@@ -7,6 +7,8 @@ vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: { component: unknown }) => ({ ...options }),
   Link: 'a',
   redirect: vi.fn(),
+  useLocation: () => ({ pathname: '/' }),
+  useNavigate: () => vi.fn(),
 }))
 
 vi.mock('@/lib/auth', () => ({

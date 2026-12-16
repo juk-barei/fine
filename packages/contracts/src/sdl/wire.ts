@@ -6,6 +6,31 @@ import {
 } from '../auth.ts';
 import { pingInputSchema, pingResultSchema } from '../ping.ts';
 import {
+  adminDbQueryStatSchema,
+  adminIndexStatsSchema,
+  adminIngestionRunSchema,
+  adminLatencySchema,
+  adminMetricsSchema,
+  adminModelRunSchema,
+  adminSourceRotationSchema,
+} from '../admin.ts';
+import {
+  decisionInputSchema,
+  decisionOutcomeSchema,
+  decisionRecordSchema,
+} from '../decisions.ts';
+import {
+  dossierExposurePathSchema,
+  dossierIntermediarySchema,
+  dossierLabelledNodeSchema,
+  walletDossierSchema,
+} from '../dossiers.ts';
+import {
+  settingsChangeSchema,
+  updateSettingsInputSchema,
+  userSettingsSchema,
+} from '../settings.ts';
+import {
   coverageStatusSchema,
   decisionStatusSchema,
   intermediaryClassSchema,
@@ -148,5 +173,97 @@ export const walletsWire = defineWireModule({
   },
   mutation: {
     screenWallet: { args: walletAddressInputSchema, type: 'WalletScreening!' },
+  },
+});
+
+/** The decisions log's queries and its one mutation. */
+export const decisionsWire = defineWireModule({
+  name: 'decisions',
+  enums: {
+    DecisionOutcome: decisionOutcomeSchema,
+  },
+  outputTypes: {
+    DecisionRecord: { schema: decisionRecordSchema, ids: ['id'] },
+  },
+  query: {
+    walletDecisions: {
+      args: walletAddressInputSchema,
+      type: '[DecisionRecord!]!',
+    },
+  },
+  mutation: {
+    recordDecision: {
+      args: decisionInputSchema,
+      type: 'DecisionRecord!',
+    },
+  },
+});
+
+/** The investigator's settings, their update mutation and change history. */
+export const settingsWire = defineWireModule({
+  name: 'settings',
+  outputTypes: {
+    UserSettings: userSettingsSchema,
+    SettingsChange: { schema: settingsChangeSchema, ids: ['id'] },
+  },
+  query: {
+    settings: { type: 'UserSettings!' },
+    settingsHistory: { type: '[SettingsChange!]!' },
+  },
+  mutation: {
+    updateSettings: {
+      args: updateSettingsInputSchema,
+      type: 'UserSettings!',
+    },
+  },
+});
+
+/** The admin metrics read model and the index-stats refresh mutation. */
+export const adminWire = defineWireModule({
+  name: 'admin',
+  outputTypes: {
+    AdminIngestionRun: { schema: adminIngestionRunSchema, ids: ['id'] },
+    AdminLatency: adminLatencySchema,
+    AdminDbQueryStat: adminDbQueryStatSchema,
+    AdminModelRun: { schema: adminModelRunSchema, ids: ['id'] },
+    AdminSourceRotation: { schema: adminSourceRotationSchema, ids: ['id'] },
+    AdminIndexStats: adminIndexStatsSchema,
+    AdminMetrics: adminMetricsSchema,
+  },
+  query: {
+    adminMetrics: { type: 'AdminMetrics!' },
+  },
+  mutation: {
+    refreshIndexStats: { type: 'AdminIndexStats!' },
+  },
+});
+
+/**
+ * The dossier's SDL view: the contract's fields with the graph swapped for
+ * its SDL view so the emitter resolves `graph` through the registered name.
+ */
+const walletDossierSdlSchema = z.object({
+  ...walletDossierSchema.shape,
+  graph: walletTraceGraphSdlSchema,
+});
+
+/**
+ * The dossier query. Its nested wallet and decision types resolve to the
+ * names declared by the wallets and decisions modules through the shared
+ * map built by `emitWireModules`; this module declares only its own types.
+ */
+export const dossiersWire = defineWireModule({
+  name: 'dossiers',
+  outputTypes: {
+    DossierExposurePath: dossierExposurePathSchema,
+    DossierIntermediary: dossierIntermediarySchema,
+    DossierLabelledNode: dossierLabelledNodeSchema,
+    WalletDossier: walletDossierSdlSchema,
+  },
+  query: {
+    walletDossier: {
+      args: walletAddressInputSchema,
+      type: 'WalletDossier!',
+    },
   },
 });

@@ -1,4 +1,17 @@
+import { decisionsEn } from './features/decisions';
+import { settingsEn } from './features/settings';
+import { adminEn } from './features/admin';
+import { usersEn } from './features/users';
+import { dossiersEn } from './features/dossiers';
+import { walletsListEn } from './features/wallets-list';
+
 export const en = {
+  ...decisionsEn,
+  ...settingsEn,
+  ...adminEn,
+  ...usersEn,
+  ...dossiersEn,
+  ...walletsListEn,
   common: {
     save: 'Save',
     cancel: 'Cancel',
@@ -19,6 +32,9 @@ export const en = {
     of: 'of',
     avatar: 'Avatar',
     notAvailable: '—',
+    language: 'Language',
+    languageEnglish: 'English',
+    languageKhmer: 'ខ្មែរ',
   },
   wallet: {
     decisionOpen: 'Open',
@@ -32,6 +48,39 @@ export const en = {
     simulatedSource: 'Simulated scoring — deterministic mock result',
     unseenInSnapshot: 'Address not in static snapshot',
     insufficientActivity: 'Insufficient data / Ineligible (0–1 tx)',
+    notScoredYet:
+      'Not scored yet — this wallet exists without a screening result.',
+    noFlagsYet: 'Not scored yet, so there are no flags.',
+    riskScore: 'Risk score',
+    riskHigh: 'high risk',
+    riskModerate: 'moderate risk',
+    riskLow: 'low risk',
+    ruleBreakdown: 'Rule breakdown (S1–S6)',
+    flags: 'Flags',
+    noAdverseExposure: 'No adverse exposure found.',
+    confidence: 'Confidence',
+    labelTier: 'Label tier',
+    decision: 'Decision',
+    analysed: 'Analysed',
+    usdtVolume: 'USDT volume',
+    usdtTxs: 'USDT txs',
+    trxTxsExcl4444: 'TRX txs (excl. 4444)',
+    lifetime: 'Lifetime',
+    lifetimeDays: '{days} days',
+    probabilityIllicit: 'p(illicit) = {score}',
+    loading: 'Loading wallet…',
+    invalidAddress:
+      'That is not a TRON address (T…, 34 characters), so there is nothing to look up. Check the address and try again.',
+    notScreenedYet: 'Not screened yet',
+    noScreeningStored: 'No screening result is stored for {address}.',
+    screenThisWallet: 'Screen this wallet',
+    reScreen: 'Re-screen',
+    backToWallets: 'Back to wallets',
+    loadErrors: {
+      forbidden: 'Your role cannot read this wallet.',
+      unauthorized: 'Your session expired. Sign in again.',
+      unknown: 'Could not load this wallet.',
+    },
   },
   brand: {
     productName: 'fine',
@@ -46,7 +95,11 @@ export const en = {
     },
     items: {
       dashboard: 'Wallets',
+      wallets: 'Wallets',
+      screen: 'Screen',
+      settings: 'Settings',
       users: 'Users & Roles',
+      admin: 'Admin',
     },
   },
   signIn: {
@@ -66,6 +119,93 @@ export const en = {
     signInError: 'Something went wrong. Please try again.',
     brandSubtitle: 'TRC-20 USDT screening',
     brandHeading: 'Sign in to screen Tron USDT.',
+  },
+  landing: {
+    badge: 'Self-hosted · TRC-20',
+    title: 'Trace Tron USDT in one screen.',
+    subtitle: 'Screen a wallet. Follow five hops. Export the dossier.',
+    addressLabel: 'Tron address',
+    addressPlaceholder: 'Paste a Tron address (T…)',
+    screen: 'Screen',
+    screening: 'Screening…',
+    addressInvalid: 'That is not a TRON address (T…, 34 characters).',
+    serverValidationFailed: 'That address failed server validation.',
+    screeningFailed: 'Screening failed. Try again.',
+    noAccountHint: 'No account needed. Signing in saves the screening.',
+    stats: '54 sanctioned · 7,954 frozen · 581 seized',
+    graphLabel: 'Wallet graph with a labelled endpoint',
+    graphEndpoint: 'labelled',
+    signIn: 'Sign in',
+    steps: {
+      screenTitle: 'Screen',
+      screenBody: 'Paste an address. We load its neighbourhood.',
+      traceTitle: 'Trace',
+      traceBody: 'Five hops. Cycles once. Truncation shown.',
+      exportTitle: 'Export',
+      exportBody: 'One PDF: score, evidence, limits.',
+    },
+    preview: {
+      heading: 'Screening preview',
+      simulated: 'Simulated',
+      phase1Snapshot: 'Phase-1 Snapshot',
+      riskScore: 'Risk score',
+      ruleBreakdown: 'Rule breakdown (S1–S6)',
+      fundFlow: 'Fund flow',
+      signInToTrace: 'Sign in to trace this wallet across hops.',
+      flags: 'Flags',
+      noAdverseExposure: 'No adverse exposure found.',
+      previewOnly: 'Preview only — signing in saves the screening.',
+      signInToSave: 'Sign in to save',
+    },
+  },
+  wallets: {
+    title: 'Wallets',
+    welcomeBack: 'Welcome back',
+    welcomeBackNamed: 'Welcome back, {name}.',
+    screen: 'Screen wallet',
+    list: {
+      loading: 'Loading wallets…',
+      emptyTitle: 'No wallets analysed yet',
+      emptyBody: 'Wallets appear here once a screening has run.',
+      notScored: 'not scored',
+      address: 'Address',
+      score: 'Score',
+      band: 'Band',
+      confidence: 'Confidence',
+      tier: 'Tier',
+      decision: 'Decision',
+      lastAnalysed: 'Last analysed',
+    },
+  },
+  screen: {
+    title: 'Screen a wallet',
+    description:
+      "Paste a TRON address. The screening writes its result and opens the wallet's page, so the run is still there when you come back.",
+    backToWallets: 'Wallets',
+    cannotScreen:
+      'Your role cannot create screenings. Ask an administrator for the wallet:create permission.',
+    screening: 'Screening',
+    steps: {
+      validatingAddress: 'Validating address',
+      loadingTransfers: 'Loading TRC-20 transfers',
+      buildingGraph: 'Building the wallet graph',
+      scoringFeatures: 'Scoring risk features',
+      writingResult: 'Writing the result',
+    },
+    addressRequired: 'Enter a wallet address.',
+    addressInvalid: 'That is not a TRON address (T…, 34 characters).',
+    walletAddress: 'Wallet address',
+    addressPlaceholder: 'TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7',
+    addressDescription:
+      'TRON base58 address. Results come from the deterministic mock scorer.',
+    submit: 'Run screening',
+    submitLoading: 'Screening…',
+    errors: {
+      forbidden: 'You do not have permission to screen wallets.',
+      validation:
+        'That address failed server validation. Check it and try again.',
+      unknown: 'Screening failed. Try again.',
+    },
   },
   list: {
     countLabel: 'results',

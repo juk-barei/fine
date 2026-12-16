@@ -50,6 +50,7 @@ export const walletListItemSchema = z.object({
   labelTier: labelTierSchema.nullable(),
   decisionStatus: decisionStatusSchema.nullable(),
   walletClass: walletCohortSchema.nullable().optional(),
+  triggeredRuleCount: z.number().int().min(0).nullable().optional(),
   lastAnalysed: z.string().datetime().nullable(),
 });
 export type WalletListItem = z.infer<typeof walletListItemSchema>;

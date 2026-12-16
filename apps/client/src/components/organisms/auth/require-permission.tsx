@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { ShieldAlert } from 'lucide-react';
-import { getTranslation, type SupportedLanguage } from '@/i18n';
+import { getTranslation, useLanguage, type SupportedLanguage } from '@/i18n';
 import { usePermissions } from '@/lib/permissions';
 
-export function Forbidden({ language = 'en' }: { language?: SupportedLanguage }) {
-  const t = getTranslation(language);
+export function Forbidden({ language }: { language?: SupportedLanguage }) {
+  const { language: contextLanguage } = useLanguage();
+  const t = getTranslation(language ?? contextLanguage);
 
   return (
     <div

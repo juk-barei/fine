@@ -1,17 +1,20 @@
 import type { SupportedLanguage } from "@/i18n"
-import { getTranslation } from "@/i18n"
+import { getTranslation, useLanguage } from "@/i18n"
 
 type BrandPanelProps = {
   variant?: "desktop" | "mobile"
   language?: SupportedLanguage
 }
 
-function BrandPanel({ variant = "desktop", language = "en" }: BrandPanelProps) {
+function BrandPanel({ variant = "desktop", language }: BrandPanelProps) {
+  const { language: contextLanguage } = useLanguage()
+  const resolvedLanguage = language ?? contextLanguage
+
   if (variant === "mobile") {
     return (
       <header className="relative overflow-hidden border-b border-border bg-card px-6 py-8 md:hidden">
         <div className="relative z-10 flex flex-col items-center text-center">
-          <BrandContent language={language} />
+          <BrandContent language={resolvedLanguage} />
         </div>
       </header>
     )
@@ -24,7 +27,7 @@ function BrandPanel({ variant = "desktop", language = "en" }: BrandPanelProps) {
         className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(60%_100%_at_50%_0%,rgba(255,255,255,0.06),transparent_100%)]"
       />
       <div className="relative z-10 mx-auto flex w-full max-w-sm flex-col">
-        <BrandContent language={language} />
+        <BrandContent language={resolvedLanguage} />
       </div>
     </div>
   )

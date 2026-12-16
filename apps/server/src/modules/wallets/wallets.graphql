@@ -68,6 +68,7 @@ type WalletListItem {
   labelTier: LabelTier
   decisionStatus: DecisionStatus
   walletClass: WalletCohort
+  triggeredRuleCount: Int
   lastAnalysed: String
 }
 

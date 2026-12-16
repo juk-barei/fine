@@ -19,6 +19,11 @@ import { PingModule } from './modules/ping/ping.module.ts';
 import { UsersModule } from './modules/users/users.module.ts';
 import { MeModule } from './modules/me/me.module.ts';
 import { WalletsModule } from './modules/wallets/wallets.module.ts';
+import { DecisionsModule } from './modules/decisions/decisions.module.ts';
+import { SettingsModule } from './modules/settings/settings.module.ts';
+import { AdminModule } from './modules/admin/admin.module.ts';
+import { AdminMetricsInterceptor } from './modules/admin/admin-metrics.interceptor.ts';
+import { DossiersModule } from './modules/dossiers/dossiers.module.ts';
 
 @Module({
   imports: [
@@ -49,6 +54,10 @@ import { WalletsModule } from './modules/wallets/wallets.module.ts';
     UsersModule,
     MeModule,
     WalletsModule,
+    DecisionsModule,
+    SettingsModule,
+    AdminModule,
+    DossiersModule,
   ],
   providers: [
     {
@@ -62,6 +71,10 @@ import { WalletsModule } from './modules/wallets/wallets.module.ts';
     {
       provide: APP_INTERCEPTOR,
       useClass: LoggingInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useExisting: AdminMetricsInterceptor,
     },
   ],
 })

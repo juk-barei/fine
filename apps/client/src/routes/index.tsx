@@ -2,16 +2,19 @@ import { useState, type FormEvent } from 'react'
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { tronAddressSchema, type WalletScreening } from '@repo/contracts'
-import { Button, Input } from '@/components/atom'
-import { bandBadge, bandBar } from '@/components/organisms'
+import { Button, Input, LanguageToggle } from '@/components/atom'
 import {
+  bandBadge,
+  bandBar,
   cohortBadge,
   cohortLabel,
+  decisionLabel,
   formatScore,
 } from '@/components/organisms/wallets/vocabulary'
 import { GraphQLRequestError } from '@/lib/graphql'
 import { getSession } from '@/lib/auth'
 import { usePreviewWallet } from '@/lib/wallets'
+import { getTranslation, t, useLanguage } from '@/i18n'
 
 export const Route = createFileRoute('/')({
   beforeLoad: async () => {
@@ -23,23 +26,39 @@ export const Route = createFileRoute('/')({
   component: Landing,
 })
 
-const steps = [
-  { n: '01', title: 'Screen', body: 'Paste an address. We load its neighbourhood.' },
-  { n: '02', title: 'Trace', body: 'Five hops. Cycles once. Truncation shown.' },
-  { n: '03', title: 'Export', body: 'One PDF: score, evidence, limits.' },
-]
-
 function Landing() {
+  const { language } = useLanguage()
+  const dict = getTranslation(language)
   const [address, setAddress] = useState('')
   const [error, setError] = useState<string | null>(null)
   const preview = usePreviewWallet()
   const result = preview.data ?? null
 
+  const steps = [
+    {
+      n: '01',
+      title: t(language, (dictionary) => dictionary.landing.steps.screenTitle),
+      body: t(language, (dictionary) => dictionary.landing.steps.screenBody),
+    },
+    {
+      n: '02',
+      title: t(language, (dictionary) => dictionary.landing.steps.traceTitle),
+      body: t(language, (dictionary) => dictionary.landing.steps.traceBody),
+    },
+    {
+      n: '03',
+      title: t(language, (dictionary) => dictionary.landing.steps.exportTitle),
+      body: t(language, (dictionary) => dictionary.landing.steps.exportBody),
+    },
+  ]
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const parsed = tronAddressSchema.safeParse(address)
     if (!parsed.success) {
-      setError('That is not a TRON address (T…, 34 characters).')
+      setError(
+        t(language, (dictionary) => dictionary.landing.addressInvalid),
+      )
       return
     }
     setError(null)
@@ -49,9 +68,9 @@ function Landing() {
   const previewError =
     preview.error instanceof GraphQLRequestError &&
     preview.error.code === 'VALIDATION_ERROR'
-      ? 'That address failed server validation.'
+      ? t(language, (dictionary) => dictionary.landing.serverValidationFailed)
       : preview.error
-        ? 'Screening failed. Try again.'
+        ? t(language, (dictionary) => dictionary.landing.screeningFailed)
         : null
 
   return (
@@ -60,13 +79,18 @@ function Landing() {
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
           <div className="flex items-center gap-2.5">
             <span className="size-2 rounded-full bg-foreground" />
-            <span className="text-sm font-medium tracking-tight">fine</span>
+            <span className="text-sm font-medium tracking-tight">
+              {dict.brand.productName}
+            </span>
           </div>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/sign-in" search={{ redirect: '/wallets' }}>
-              Sign in
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <LanguageToggle />
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/sign-in" search={{ redirect: '/wallets' }}>
+                {t(language, (dictionary) => dictionary.landing.signIn)}
+              </Link>
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -74,20 +98,23 @@ function Landing() {
         <section className="grid gap-12 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-20">
           <div>
             <span className="inline-flex w-fit items-center rounded-md border border-border/80 px-2 py-0.5 text-xs text-muted-foreground">
-              Self-hosted · TRC-20
+              {t(language, (dictionary) => dictionary.landing.badge)}
             </span>
             <h1 className="mt-6 text-5xl font-semibold tracking-tight text-balance sm:text-6xl">
-              Trace Tron USDT in one screen.
+              {t(language, (dictionary) => dictionary.landing.title)}
             </h1>
             <p className="mt-5 max-w-sm text-base text-muted-foreground">
-              Screen a wallet. Follow five hops. Export the dossier.
+              {t(language, (dictionary) => dictionary.landing.subtitle)}
             </p>
 
             <form onSubmit={submit} className="mt-9 max-w-md" noValidate>
               <div className="flex items-center gap-2 rounded-xl border border-border bg-card/40 p-1.5 pl-4">
                 <Input
-                  aria-label="Tron address"
-                  placeholder="Paste a Tron address (T…)"
+                  aria-label={t(language, (dictionary) => dictionary.landing.addressLabel)}
+                  placeholder={t(
+                    language,
+                    (dictionary) => dictionary.landing.addressPlaceholder,
+                  )}
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                   autoComplete="off"
@@ -101,11 +128,11 @@ function Landing() {
                   {preview.isPending ? (
                     <>
                       <Loader2 className="animate-spin" />
-                      Screening…
+                      {t(language, (dictionary) => dictionary.landing.screening)}
                     </>
                   ) : (
                     <>
-                      Screen
+                      {t(language, (dictionary) => dictionary.landing.screen)}
                       <ArrowRight />
                     </>
                   )}
@@ -117,13 +144,13 @@ function Landing() {
                 </p>
               ) : (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  No account needed. Signing in saves the screening.
+                  {t(language, (dictionary) => dictionary.landing.noAccountHint)}
                 </p>
               )}
             </form>
 
             <p className="mt-4 text-xs text-muted-foreground">
-              54 sanctioned · 7,954 frozen · 581 seized
+              {t(language, (dictionary) => dictionary.landing.stats)}
             </p>
           </div>
 
@@ -133,7 +160,7 @@ function Landing() {
                 viewBox="0 0 420 300"
                 className="w-full text-white/25"
                 role="img"
-                aria-label="Wallet graph with a labelled endpoint"
+                aria-label={t(language, (dictionary) => dictionary.landing.graphLabel)}
               >
                 <g stroke="currentColor" strokeWidth="1.25">
                   <line x1="70" y1="210" x2="150" y2="140" />
@@ -158,7 +185,7 @@ function Landing() {
                   textAnchor="middle"
                   className="fill-muted-foreground text-[10px] tracking-wide"
                 >
-                  labelled
+                  {t(language, (dictionary) => dictionary.landing.graphEndpoint)}
                 </text>
               </svg>
             </div>
@@ -181,7 +208,14 @@ function Landing() {
   )
 }
 
+const BAND_RISK_KEY = {
+  high: 'riskHigh',
+  moderate: 'riskModerate',
+  low: 'riskLow',
+} as const
+
 function PreviewResult({ result }: { result: WalletScreening }) {
+  const { language } = useLanguage()
   const { wallet, flags, rules, servingSummary, inSnapshot, simulated } = result
   const band = wallet.band
   const score = wallet.score
@@ -192,17 +226,17 @@ function PreviewResult({ result }: { result: WalletScreening }) {
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 px-6 py-4">
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-            Screening preview
+            {t(language, (dictionary) => dictionary.landing.preview.heading)}
           </p>
           <p className="mt-1 truncate font-mono text-sm">{wallet.address}</p>
         </div>
         {simulated ? (
           <span className="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
-            Simulated
+            {t(language, (dictionary) => dictionary.landing.preview.simulated)}
           </span>
         ) : (
           <span className="shrink-0 rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Phase-1 Snapshot
+            {t(language, (dictionary) => dictionary.landing.preview.phase1Snapshot)}
           </span>
         )}
       </header>
@@ -210,12 +244,14 @@ function PreviewResult({ result }: { result: WalletScreening }) {
       <div className="px-6 py-6">
         {inSnapshot === false ? (
           <p className="text-sm text-muted-foreground">
-            Address not in static snapshot.
+            {t(language, (dictionary) => dictionary.wallet.unseenInSnapshot)}
           </p>
         ) : band !== null && score !== null ? (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
             <div>
-              <p className="text-xs text-muted-foreground">Risk score</p>
+              <p className="text-xs text-muted-foreground">
+                {t(language, (dictionary) => dictionary.landing.preview.riskScore)}
+              </p>
               <p className="mt-1 text-5xl font-semibold tabular-nums tracking-tight">
                 {formatScore(score)}
               </p>
@@ -233,18 +269,18 @@ function PreviewResult({ result }: { result: WalletScreening }) {
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${bandBadge[band]}`}
                 >
-                  {band} risk
+                  {t(language, (dictionary) => dictionary.wallet[BAND_RISK_KEY[band]])}
                 </span>
                 {cohort ? (
                   <span
                     className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${cohortBadge[cohort]}`}
                   >
-                    {cohortLabel(cohort, 'en')}
+                    {cohortLabel(cohort, language)}
                   </span>
                 ) : null}
                 {wallet.decisionStatus ? (
                   <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize">
-                    {wallet.decisionStatus}
+                    {decisionLabel(wallet.decisionStatus, language)}
                   </span>
                 ) : null}
               </div>
@@ -256,13 +292,13 @@ function PreviewResult({ result }: { result: WalletScreening }) {
               <span
                 className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${cohortBadge[cohort]}`}
               >
-                {cohortLabel(cohort, 'en')}
+                {cohortLabel(cohort, language)}
               </span>
             ) : null}
             <p className="text-sm text-muted-foreground">
               {servingSummary && servingSummary.totalTxCount <= 1
-                ? 'Insufficient data / Ineligible (0–1 tx)'
-                : 'Not scored yet — this wallet exists without a screening result.'}
+                ? t(language, (dictionary) => dictionary.wallet.insufficientActivity)
+                : t(language, (dictionary) => dictionary.wallet.notScoredYet)}
             </p>
           </div>
         )}
@@ -270,7 +306,7 @@ function PreviewResult({ result }: { result: WalletScreening }) {
         {rules && rules.length > 0 ? (
           <div className="mt-6 border-t pt-6">
             <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-              Rule breakdown (S1–S6)
+              {t(language, (dictionary) => dictionary.landing.preview.ruleBreakdown)}
             </p>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {rules.map((rule) => (
@@ -295,10 +331,22 @@ function PreviewResult({ result }: { result: WalletScreening }) {
                     }`}
                   >
                     {rule.triggered === null
-                      ? 'N/A (insufficient transactions)'
+                      ? t(
+                          language,
+                          (dictionary) =>
+                            dictionary.traceGraph.inspector.ruleIneligible,
+                        )
                       : rule.triggered
-                        ? 'Triggered'
-                        : 'Not triggered'}
+                        ? t(
+                            language,
+                            (dictionary) =>
+                              dictionary.traceGraph.inspector.triggered,
+                          )
+                        : t(
+                            language,
+                            (dictionary) =>
+                              dictionary.traceGraph.inspector.notTriggered,
+                          )}
                   </span>
                 </li>
               ))}
@@ -308,16 +356,16 @@ function PreviewResult({ result }: { result: WalletScreening }) {
 
         <div className="mt-6 border-t pt-6">
           <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-            Fund flow
+            {t(language, (dictionary) => dictionary.landing.preview.fundFlow)}
           </p>
           <p className="mt-3 text-sm text-muted-foreground">
-            Sign in to trace this wallet across hops.
+            {t(language, (dictionary) => dictionary.landing.preview.signInToTrace)}
           </p>
         </div>
 
         <div className="mt-6 border-t pt-6">
           <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
-            Flags
+            {t(language, (dictionary) => dictionary.landing.preview.flags)}
           </p>
           {flags.length > 0 ? (
             <ul className="mt-3 space-y-2">
@@ -329,7 +377,7 @@ function PreviewResult({ result }: { result: WalletScreening }) {
             </ul>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              No adverse exposure found.
+              {t(language, (dictionary) => dictionary.landing.preview.noAdverseExposure)}
             </p>
           )}
         </div>
@@ -337,11 +385,11 @@ function PreviewResult({ result }: { result: WalletScreening }) {
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-6 py-4">
         <p className="text-xs text-muted-foreground">
-          Preview only — signing in saves the screening.
+          {t(language, (dictionary) => dictionary.landing.preview.previewOnly)}
         </p>
         <Button asChild>
           <Link to="/sign-in" search={{ redirect: '/wallets' }}>
-            Sign in to save
+            {t(language, (dictionary) => dictionary.landing.preview.signInToSave)}
             <ArrowRight />
           </Link>
         </Button>

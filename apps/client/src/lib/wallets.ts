@@ -6,6 +6,7 @@ import {
   walletPageSchema,
   walletScreeningSchema,
   walletTraceGraphSchema,
+  type DecisionStatus,
   type WalletDetail,
   type WalletPage,
   type WalletScreening,
@@ -25,6 +26,7 @@ const WALLETS_QUERY = `
         labelTier
         decisionStatus
         walletClass
+        triggeredRuleCount
         lastAnalysed
       }
     }
@@ -32,17 +34,22 @@ const WALLETS_QUERY = `
 `
 
 /** The wallet read model, validated against the shared contract on arrival. */
-export function useWallets(limit = 50, offset = 0) {
+export function useWallets(
+  limit = 50,
+  offset = 0,
+  status: DecisionStatus | null = null,
+) {
   return useQuery({
-    queryKey: ['wallets', limit, offset],
+    queryKey: ['wallets', limit, offset, status],
     queryFn: async (): Promise<WalletPage> => {
       const data = await graphqlRequest<{ wallets: unknown }>(WALLETS_QUERY, {
         limit,
         offset,
-        status: null,
+        status,
       })
       return walletPageSchema.parse(data.wallets)
     },
+    placeholderData: (previous) => previous,
   })
 }
 

@@ -24,6 +24,11 @@ import {
   type ValidationFailure,
 } from '../../common/effect/index.ts';
 import { buildTraceGraph } from '../../domain/trace/trace-graph.ts';
+import { applyDisplayBand } from '../../domain/settings/display-band.ts';
+import {
+  loadUserSettings,
+  type ResolvedSettings,
+} from '../settings/settings.repository.ts';
 import { mockTraceNeighbourhood } from './wallets.mock.ts';
 import {
   asEffect,
@@ -50,18 +55,40 @@ type WalletRow = {
   simulated?: boolean | null;
   flags: string[] | null;
   last_analysed: Date | string | null;
+  triggered_rule_count?: number | string | null;
 };
 
-function toWalletListItem(row: WalletRow): WalletListItem {
+function toWalletListItem(
+  row: WalletRow,
+  settings: ResolvedSettings | null = null,
+): WalletListItem {
+  const score = row.score === null ? null : Number(row.score);
+  const triggeredRuleCount =
+    row.triggered_rule_count === null || row.triggered_rule_count === undefined
+      ? null
+      : Number(row.triggered_rule_count);
+  const storedBand = row.band as WalletListItem['band'];
+  const band = settings
+    ? applyDisplayBand({
+        storedBand,
+        score,
+        triggeredRuleCount,
+        thresholds: settings,
+      })
+    : storedBand;
   return {
     address: row.address,
-    score: row.score === null ? null : Number(row.score),
-    band: row.band as WalletListItem['band'],
+    score,
+    band,
     confidence: row.confidence as WalletListItem['confidence'],
     labelTier: row.label_tier as WalletListItem['labelTier'],
     decisionStatus: row.decision_status as WalletListItem['decisionStatus'],
     ...(row.wallet_class !== undefined
       ? { walletClass: row.wallet_class as WalletListItem['walletClass'] }
+      : {}),
+    ...(row.triggered_rule_count !== null &&
+    row.triggered_rule_count !== undefined
+      ? { triggeredRuleCount }
       : {}),
     // Raw `execute` returns timestamps as strings on this driver; a Drizzle
     // select would hand back a Date. Accept both rather than guess.
@@ -163,7 +190,10 @@ export class WalletsService {
     private readonly servingEnricher?: WalletServingEnricher,
   ) {}
 
-  list(input: unknown): Effect.Effect<WalletPage, WalletError> {
+  list(
+    input: unknown,
+    userId?: string | null,
+  ): Effect.Effect<WalletPage, WalletError> {
     const self = this;
     return withResilience(
       Effect.gen(function* () {
@@ -176,7 +206,15 @@ export class WalletsService {
           yield* tryDb(() =>
             self.db.execute(sql`
               select address, score, band, confidence, label_tier,
-                     decision_status, last_analysed
+                     decision_status, last_analysed,
+                     (select ((ws.s1_pass is true)::int +
+                              (ws.s2_pass is true)::int +
+                              (ws.s3_pass is true)::int +
+                              (ws.s4_pass is true)::int +
+                              ((ws.s5_score is not null and ws.s5_score > 0))::int +
+                              (ws.s6_pass is true)::int)
+                      from wallet_serving ws
+                      where ws.address = wallets.address) as triggered_rule_count
               from wallets
               ${filter}
               order by score desc nulls last, address asc
@@ -193,8 +231,12 @@ export class WalletsService {
           ),
         );
 
+        const settings = userId
+          ? yield* loadUserSettings(self.db, userId)
+          : null;
+
         return {
-          nodes: rows.map(toWalletListItem),
+          nodes: rows.map((row) => toWalletListItem(row, settings)),
           total: Number(totals[0]?.total ?? 0),
         };
       }),
@@ -256,7 +298,10 @@ export class WalletsService {
     );
   }
 
-  getByAddress(input: unknown): Effect.Effect<WalletDetail | null, WalletError> {
+  getByAddress(
+    input: unknown,
+    userId?: string | null,
+  ): Effect.Effect<WalletDetail | null, WalletError> {
     const self = this;
     return withResilience(
       Effect.gen(function* () {
@@ -281,7 +326,30 @@ export class WalletsService {
           ? yield* self.servingEnricher.lookup(address)
           : null;
 
-        return toDetail(row, serving);
+        const detail = toDetail(row, serving);
+        if (!userId) return detail;
+
+        const settings = yield* loadUserSettings(self.db, userId);
+        const triggeredRuleCount = serving
+          ? serving.rules.filter((rule) => rule.triggered === true).length
+          : (detail.flags ?? []).filter((flag) =>
+              /^S[1-6]\striggered:/i.test(flag),
+            ).length;
+        const band = applyDisplayBand({
+          storedBand: detail.wallet.band,
+          score: detail.wallet.score,
+          triggeredRuleCount,
+          thresholds: settings,
+        });
+
+        return {
+          ...detail,
+          wallet: {
+            ...detail.wallet,
+            band,
+            triggeredRuleCount,
+          },
+        };
       }),
       { idempotent: true },
     );

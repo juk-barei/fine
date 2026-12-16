@@ -19,5 +19,6 @@ import { WalletsService } from './wallets.service.ts';
     WalletsService,
     WalletsResolver,
   ],
+  exports: [WalletsService],
 })
 export class WalletsModule {}

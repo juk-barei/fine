@@ -278,7 +278,7 @@ describe('nodeSentence', () => {
 
   it('reads the Khmer dictionary', () => {
     expect(nodeSentence(nodes[1], 'km')).toBe(
-      `Node ${HOP_ONE}, Hop 1, Band High, Tier 1`,
+      `ចំណុច ${HOP_ONE}, ជំហាន 1, កម្រិត ខ្ពស់, កម្រិត 1`,
     );
   });
 });
@@ -298,7 +298,7 @@ describe('edgeSentence', () => {
 
   it('reads the Khmer dictionary', () => {
     expect(edgeSentence(edges[0], 'km')).toBe(
-      `Transfer of 1,250 USDT, From ${SUBJECT}, To ${HOP_ONE}, Hop 1, Outbound`,
+      `ការផ្ទេររបស់ 1,250 USDT, ពី ${SUBJECT}, ទៅ ${HOP_ONE}, ជំហាន 1, ចេញ`,
     );
   });
 });

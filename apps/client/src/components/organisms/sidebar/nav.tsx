@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { NavGroupTitle } from '@/components/atom';
 import { NavCardItem, SubNavList } from '@/components/molecules';
 import { cn } from 'cn';
@@ -6,13 +7,17 @@ import type { NavGroup, NavItem, SubNavItem, SidebarLanguage } from '@/types/sid
 
 export interface SidebarNavProps extends React.HTMLAttributes<HTMLDivElement> {
   navGroups: NavGroup[];
-  activeNav: string;
-  setActiveNav: (nav: string) => void;
+  activeNav?: string;
+  setActiveNav?: (nav: string) => void;
   language?: SidebarLanguage;
   expandedNav?: string | null;
   setExpandedNav?: (nav: string | null) => void;
   onNavigateToRoute?: (path: string) => void;
   onItemClick?: (item: { id: string; path: string }) => void;
+}
+
+function matchesPath(pathname: string, path: string): boolean {
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 export const SidebarNav: React.FC<SidebarNavProps> = ({
@@ -28,17 +33,17 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   ...props
 }) => {
   const [internalExpandedNav, setInternalExpandedNav] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   const isControlled = controlledSetExpandedNav !== undefined;
   const currentExpanded = isControlled ? controlledExpandedNav : internalExpandedNav;
   const updateExpanded = isControlled ? controlledSetExpandedNav : setInternalExpandedNav;
 
   const handleItemSelect = (item: { id: string; path: string }) => {
-    if (onNavigateToRoute) {
-      onNavigateToRoute(item.path);
-    } else {
-      setActiveNav(item.id);
-    }
+    void navigate({ to: item.path } as never);
+    setActiveNav?.(item.id);
+    onNavigateToRoute?.(item.path);
     onItemClick?.(item);
   };
 
@@ -72,7 +77,10 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
             <div className="grid grid-cols-1 gap-2">
               {group.items.map((item) => {
-                const isActive = activeNav === item.id || activeNav.startsWith(item.id);
+                const isActive =
+                  matchesPath(pathname, item.path) ||
+                  activeNav === item.id ||
+                  Boolean(activeNav?.startsWith(item.id));
                 const isDropdownOpen = currentExpanded === item.id;
                 const hasSubItems = Boolean(item.subItems && item.subItems.length > 0);
 

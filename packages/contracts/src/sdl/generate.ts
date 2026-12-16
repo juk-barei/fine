@@ -1,5 +1,13 @@
 import { emitWireModules } from './emitter.ts';
-import { authWire, rootWire, walletsWire } from './wire.ts';
+import {
+  adminWire,
+  authWire,
+  decisionsWire,
+  dossiersWire,
+  rootWire,
+  settingsWire,
+  walletsWire,
+} from './wire.ts';
 
 /**
  * Every served SDL file: which wire module generates it, and where the
@@ -10,6 +18,10 @@ const SDL_TARGETS = [
   { module: rootWire, target: 'apps/server/src/schema.graphql' },
   { module: authWire, target: 'apps/server/src/modules/auth/auth.graphql' },
   { module: walletsWire, target: 'apps/server/src/modules/wallets/wallets.graphql' },
+  { module: decisionsWire, target: 'apps/server/src/modules/decisions/decisions.graphql' },
+  { module: settingsWire, target: 'apps/server/src/modules/settings/settings.graphql' },
+  { module: adminWire, target: 'apps/server/src/modules/admin/admin.graphql' },
+  { module: dossiersWire, target: 'apps/server/src/modules/dossiers/dossiers.graphql' },
 ] as const;
 
 const GENERATED_HEADER = [

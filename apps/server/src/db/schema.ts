@@ -195,6 +195,119 @@ export const walletHopServing = pgTable(
   ],
 );
 
+export const walletDecisions = pgTable(
+  'wallet_decisions',
+  {
+    id: text('id').primaryKey(),
+    walletAddress: text('wallet_address')
+      .notNull()
+      .references(() => wallets.address, { onDelete: 'restrict' }),
+    decision: text('decision').notNull(),
+    rationale: text('rationale').default('').notNull(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('idx_wallet_decisions_wallet_created').on(t.walletAddress, t.createdAt),
+    index('idx_wallet_decisions_actor').on(t.actorId),
+  ],
+);
+
+export const userSettings = pgTable('user_settings', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  highScoreThreshold: doublePrecision('high_score_threshold').default(0.7).notNull(),
+  moderateScoreThreshold: doublePrecision('moderate_score_threshold')
+    .default(0.4)
+    .notNull(),
+  ruleCountThreshold: integer('rule_count_threshold').default(4).notNull(),
+  indirectExposureThreshold: doublePrecision('indirect_exposure_threshold')
+    .default(2)
+    .notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const settingsChanges = pgTable(
+  'settings_changes',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    actorId: text('actor_id').notNull(),
+    field: text('field').notNull(),
+    oldValue: text('old_value').notNull(),
+    newValue: text('new_value').notNull(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('idx_settings_changes_user_changed').on(t.userId, t.changedAt)],
+);
+
+export const ingestionRuns = pgTable('ingestion_runs', {
+  id: text('id').primaryKey(),
+  source: varchar('source', { length: 32 }).notNull(),
+  status: varchar('status', { length: 32 }).notNull(),
+  rowsIngested: integer('rows_ingested').default(0).notNull(),
+  durationMs: integer('duration_ms'),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+});
+
+export const modelScoringRuns = pgTable('model_scoring_runs', {
+  id: text('id').primaryKey(),
+  modelVersion: varchar('model_version', { length: 64 }).notNull(),
+  walletCount: integer('wallet_count').default(0).notNull(),
+  durationMs: doublePrecision('duration_ms').default(0).notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+});
+
+export const sourceRotationEvents = pgTable('source_rotation_events', {
+  id: text('id').primaryKey(),
+  fromSource: varchar('from_source', { length: 32 }).notNull(),
+  toSource: varchar('to_source', { length: 32 }).notNull(),
+  reason: text('reason').notNull(),
+  occurredAt: timestamp('occurred_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const apiRequestSamples = pgTable(
+  'api_request_samples',
+  {
+    id: text('id').primaryKey(),
+    route: varchar('route', { length: 255 }),
+    operation: varchar('operation', { length: 255 }),
+    durationMs: doublePrecision('duration_ms').notNull(),
+    statusCode: integer('status_code'),
+    recordedAt: timestamp('recorded_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [index('idx_api_request_samples_recorded').on(t.recordedAt)],
+);
+
+export const dbQuerySamples = pgTable(
+  'db_query_samples',
+  {
+    id: text('id').primaryKey(),
+    label: varchar('label', { length: 120 }).notNull(),
+    durationMs: doublePrecision('duration_ms').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [index('idx_db_query_samples_recorded').on(t.recordedAt)],
+);
+
+export const indexStats = pgTable('index_stats', {
+  id: text('id').primaryKey(),
+  walletCount: bigint('wallet_count', { mode: 'number' }).notNull(),
+  hopCount: bigint('hop_count', { mode: 'number' }).notNull(),
+  snapshotId: varchar('snapshot_id', { length: 80 }),
+  recordedAt: timestamp('recorded_at', { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export const schema = {
   user,
   session,
@@ -203,4 +316,13 @@ export const schema = {
   wallets,
   walletServing,
   walletHopServing,
+  walletDecisions,
+  userSettings,
+  settingsChanges,
+  ingestionRuns,
+  modelScoringRuns,
+  sourceRotationEvents,
+  apiRequestSamples,
+  dbQuerySamples,
+  indexStats,
 };

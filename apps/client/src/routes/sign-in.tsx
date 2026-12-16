@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
-import type { SupportedLanguage } from "@/i18n"
-import { getTranslation } from "@/i18n"
-import { SignInForm, BrandPanel } from "@/components/organisms"
+import { getTranslation, useLanguage } from "@/i18n"
+import { LanguageToggle } from "@/components/atom"
+import { SignInForm, BrandPanel } from "@/components/organisms/auth"
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
@@ -12,11 +12,14 @@ export const Route = createFileRoute("/sign-in")({
 
 function SignIn() {
   const { redirect } = Route.useSearch()
-  const language: SupportedLanguage = "en"
+  const { language } = useLanguage()
   const t = getTranslation(language)
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row md:items-stretch">
+    <div className="relative flex min-h-screen flex-col md:flex-row md:items-stretch">
+      <div className="absolute right-4 top-4 z-20">
+        <LanguageToggle />
+      </div>
       <BrandPanel variant="desktop" language={language} />
       <BrandPanel variant="mobile" language={language} />
 

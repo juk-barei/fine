@@ -4,16 +4,20 @@ import { SidebarNav } from './nav';
 import { getSidebarNavGroups } from './data';
 import { filterNavGroupsByPermission } from '@/lib/nav-permissions';
 import { usePermissions } from '@/lib/permissions';
+import { t, useLanguage } from '@/i18n';
 import type { SidebarProps, NavGroup } from '@/types/sidebar';
 import { cn } from 'cn';
 
-export interface ExtendedSidebarProps extends SidebarProps {
+export interface ExtendedSidebarProps
+  extends Omit<SidebarProps, 'activeNav' | 'setActiveNav'> {
+  activeNav?: string;
+  setActiveNav?: (nav: string) => void;
   navGroups?: NavGroup[];
   className?: string;
 }
 
 export const Sidebar: React.FC<ExtendedSidebarProps> = ({
-  language = 'en',
+  language,
   activeNav,
   setActiveNav,
   isMobileOpen,
@@ -24,21 +28,23 @@ export const Sidebar: React.FC<ExtendedSidebarProps> = ({
 }) => {
   const [expandedNav, setExpandedNav] = useState<string | null>(null);
   const { has } = usePermissions();
+  const { language: contextLanguage } = useLanguage();
+  const resolvedLanguage = language ?? contextLanguage;
 
   const navGroups = useMemo(
     () =>
       filterNavGroupsByPermission(
-        customNavGroups ?? getSidebarNavGroups(language),
+        customNavGroups ?? getSidebarNavGroups(resolvedLanguage),
         has,
       ),
-    [customNavGroups, language, has],
+    [customNavGroups, resolvedLanguage, has],
   );
 
   const sidebarContent = (
     <div className="h-full flex flex-col justify-between bg-muted/40 border-r border-border select-none text-foreground overflow-hidden">
       {/* Mobile Drawer Header (Hidden on Desktop) */}
       <SidebarDrawerHeader
-        language={language}
+        language={resolvedLanguage}
         onClose={() => setIsMobileOpen(false)}
       />
 
@@ -47,7 +53,7 @@ export const Sidebar: React.FC<ExtendedSidebarProps> = ({
         navGroups={navGroups}
         activeNav={activeNav}
         setActiveNav={setActiveNav}
-        language={language}
+        language={resolvedLanguage}
         expandedNav={expandedNav}
         setExpandedNav={setExpandedNav}
         onNavigateToRoute={onNavigateToRoute}
@@ -77,7 +83,7 @@ export const Sidebar: React.FC<ExtendedSidebarProps> = ({
           <div
             className="flex-1 cursor-pointer"
             onClick={() => setIsMobileOpen(false)}
-            aria-label="Close drawer overlay"
+            aria-label={t(resolvedLanguage, (dictionary) => dictionary.common.close)}
           />
         </div>
       )}

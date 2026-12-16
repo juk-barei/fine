@@ -23,6 +23,10 @@ function servedSchema(): GraphQLSchema {
     'schema.graphql',
     'modules/auth/auth.graphql',
     'modules/wallets/wallets.graphql',
+    'modules/decisions/decisions.graphql',
+    'modules/settings/settings.graphql',
+    'modules/admin/admin.graphql',
+    'modules/dossiers/dossiers.graphql',
   ]
     .map((path) => readFileSync(join(SRC, path), 'utf8'))
     .join('\n');
@@ -34,19 +38,27 @@ describe('the served schema', () => {
     const schema = servedSchema();
 
     expect(Object.keys(schema.getQueryType()!.getFields()).sort()).toEqual([
+      'adminMetrics',
       'health',
       'me',
       'mySessions',
       'ping',
       'previewWallet',
+      'settings',
+      'settingsHistory',
       'wallet',
+      'walletDecisions',
+      'walletDossier',
       'walletGraph',
       'wallets',
     ]);
     expect(Object.keys(schema.getMutationType()!.getFields()).sort()).toEqual([
       '_',
+      'recordDecision',
+      'refreshIndexStats',
       'revokeSession',
       'screenWallet',
+      'updateSettings',
     ]);
   });
 

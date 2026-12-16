@@ -17,6 +17,16 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/components/organisms', () => ({
   Sidebar: () => null,
   WalletTraceGraph: () => 'graph rendered',
+  DecisionPanel: () => 'decision panel',
+}))
+
+vi.mock('@/lib/permissions', () => ({
+  usePermissions: () => ({
+    user: null,
+    permissions: [],
+    isLoading: false,
+    has: () => true,
+  }),
 }))
 
 vi.mock('@/lib/wallets', () => ({

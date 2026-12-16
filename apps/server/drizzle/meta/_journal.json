@@ -43,6 +43,13 @@
       "when": 1796670000000,
       "tag": "0005_wallet_serving_option_b",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797392567243,
+      "tag": "0006_brainy_giant_man",
+      "breakpoints": true
     }
   ]
 }

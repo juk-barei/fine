@@ -299,9 +299,18 @@ export interface EmittedModule {
   referenced: Set<string>;
 }
 
-/** Emits one wire module's SDL. References are validated by `emitWireModules`. */
-export function emitWireModule(module: WireModule): EmittedModule {
-  const named = new Map<z.ZodType, string>();
+/**
+ * Emits one wire module's SDL. References are validated by `emitWireModules`.
+ *
+ * `sharedNamed` carries named types declared by other modules so nested
+ * schemas can resolve to their declared names without being re-declared here;
+ * omitted, the module resolves against only its own declarations.
+ */
+export function emitWireModule(
+  module: WireModule,
+  sharedNamed?: ReadonlyMap<z.ZodType, string>,
+): EmittedModule {
+  const named = new Map<z.ZodType, string>(sharedNamed ?? []);
   for (const [name, schema] of Object.entries(module.enums ?? {})) {
     const def = defOf(schema, `enum ${name}`);
     if (def.type !== 'enum') {
@@ -309,11 +318,15 @@ export function emitWireModule(module: WireModule): EmittedModule {
         `the '${name}' entry of the '${module.name}' registry is a '${def.type}' schema, not a zod enum`,
       );
     }
-    named.set(schema, name);
+    if (!named.has(schema)) {
+      named.set(schema, name);
+    }
   }
   for (const [name, decl] of Object.entries(module.outputTypes ?? {})) {
     const schema = isOutputDecl(decl) ? decl.schema : decl;
-    named.set(schema, name);
+    if (!named.has(schema)) {
+      named.set(schema, name);
+    }
   }
 
   const blocks: SdlBlock[] = [];
@@ -364,12 +377,41 @@ export function emitWireModule(module: WireModule): EmittedModule {
  * schema the server cannot serve.
  */
 export function emitWireModules(modules: readonly WireModule[]): EmittedModule[] {
-  const emitted = modules.map((module) => emitWireModule(module));
+  const sharedNamed = new Map<z.ZodType, string>();
+  const declaredBy = new Map<string, { schema: z.ZodType; moduleName: string }>();
 
-  const declared = new Set<string>();
+  const declare = (name: string, schema: z.ZodType, moduleName: string) => {
+    const previous = declaredBy.get(name);
+    if (previous !== undefined) {
+      if (previous.schema !== schema) {
+        throw new SdlEmitError(
+          `the type '${name}' is declared by both '${previous.moduleName}' and '${moduleName}' with different schemas — declare every named type in exactly one wire module`,
+        );
+      }
+      return;
+    }
+    declaredBy.set(name, { schema, moduleName });
+    // A schema registered under a second name (e.g. WalletDetail and
+    // WalletScreening) still emits both blocks; field references resolve to
+    // the first declared name.
+    if (!sharedNamed.has(schema)) {
+      sharedNamed.set(schema, name);
+    }
+  };
+
   for (const module of modules) {
-    for (const name of Object.keys(module.enums ?? {})) declared.add(name);
-    for (const name of Object.keys(module.outputTypes ?? {})) declared.add(name);
+    for (const [name, schema] of Object.entries(module.enums ?? {})) {
+      declare(name, schema, module.name);
+    }
+    for (const [name, decl] of Object.entries(module.outputTypes ?? {})) {
+      declare(name, isOutputDecl(decl) ? decl.schema : decl, module.name);
+    }
+  }
+
+  const emitted = modules.map((module) => emitWireModule(module, sharedNamed));
+
+  const declared = new Set<string>(declaredBy.keys());
+  for (const module of modules) {
     for (const scalar of module.scalars ?? []) declared.add(scalar);
   }
   for (const { referenced } of emitted) {

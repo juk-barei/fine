@@ -1,5 +1,5 @@
 import type { WalletListItem } from '@repo/contracts'
-import type { SupportedLanguage } from '@/i18n'
+import { t, useLanguage } from '@/i18n'
 import {
   bandLabel,
   confidenceLabel,
@@ -32,24 +32,28 @@ export function WalletList({
   error = null,
   onSelect,
 }: WalletListProps) {
-  // The list has no language switch yet; its headers are English, so the
-  // enum words are too.
-  const language: SupportedLanguage = 'en'
+  const { language } = useLanguage()
 
   if (error) {
     return <p className="text-sm text-destructive">{error}</p>
   }
 
   if (isLoading && nodes.length === 0) {
-    return <p className="text-sm text-muted-foreground">Loading wallets…</p>
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t(language, (dictionary) => dictionary.wallets.list.loading)}
+      </p>
+    )
   }
 
   if (nodes.length === 0) {
     return (
       <div className="rounded-xl border border-dashed px-6 py-14 text-center">
-        <p className="text-sm font-medium">No wallets analysed yet</p>
+        <p className="text-sm font-medium">
+          {t(language, (dictionary) => dictionary.wallets.list.emptyTitle)}
+        </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Wallets appear here once a screening has run.
+          {t(language, (dictionary) => dictionary.wallets.list.emptyBody)}
         </p>
       </div>
     )
@@ -60,13 +64,27 @@ export function WalletList({
       <table className="w-full text-sm">
         <thead className="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
-            <th className={headCell}>Address</th>
-            <th className={headCell}>Score</th>
-            <th className={headCell}>Band</th>
-            <th className={headCell}>Confidence</th>
-            <th className={headCell}>Tier</th>
-            <th className={headCell}>Decision</th>
-            <th className={headCell}>Last analysed</th>
+            <th className={headCell}>
+              {t(language, (dictionary) => dictionary.wallets.list.address)}
+            </th>
+            <th className={headCell}>
+              {t(language, (dictionary) => dictionary.wallets.list.score)}
+            </th>
+            <th className={headCell}>
+              {t(language, (dictionary) => dictionary.wallets.list.band)}
+            </th>
+            <th className={headCell}>
+              {t(language, (dictionary) => dictionary.wallets.list.confidence)}
+            </th>
+            <th className={headCell}>
+              {t(language, (dictionary) => dictionary.wallets.list.tier)}
+            </th>
+            <th className={headCell}>
+              {t(language, (dictionary) => dictionary.wallets.list.decision)}
+            </th>
+            <th className={headCell}>
+              {t(language, (dictionary) => dictionary.wallets.list.lastAnalysed)}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -100,7 +118,9 @@ export function WalletList({
               </td>
               <td className={bodyCell}>
                 {wallet.score === null ? (
-                  <span className="text-muted-foreground">not scored</span>
+                  <span className="text-muted-foreground">
+                    {t(language, (dictionary) => dictionary.wallets.list.notScored)}
+                  </span>
                 ) : (
                   formatScore(wallet.score)
                 )}
